@@ -101,10 +101,10 @@
                     🎙️ Inizia Resoconto Vocale
                 </button>
                 <button type="button" class="btn btn-secondary" onclick="testAudioIPhone()">
-                    🔊 Prova Audio / Voce iPhone
+                    🔊 Prova Audio / Voce
                 </button>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
-                    Assicurati che il selettore laterale dell'iPhone non sia su silenzioso. Al termine verrà salvato il file <code>PuzzlePipeline_&lt;Nome&gt;.json</code>.
+                    Assicurati che il volume multimediale sia attivo (su iPhone verifica che il tasto laterale non sia su silenzioso). Attendi il BIP di fine domanda prima di rispondere.
                 </p>
             </div>
 
@@ -113,7 +113,6 @@
                     <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
                 </div>
 
-                <!-- Campo correttivo manuale opzionale mentre si risponde -->
                 <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Oppure scrivi/correggi qui la risposta..." oninput="aggiornaDaInputManuale(this.value)">
 
                 <div class="voice-hint" style="margin-top: 10px;">
@@ -228,23 +227,28 @@ let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
 
 let commandRecognition = null;
-let faseCorrente = 'IDLE'; // 'INTERVIEW' | 'ASK_FILENAME' | 'POST_AUDIO' | 'IDLE'
+let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
 let audioCtx = null;
 
-function suonaBip(frequenza = 880, durata = 0.12) {
+// Riferimenti globali per evitare che iOS Safari distrugga l'oggetto prima di onend
+window.currentUtterance = null;
+let turnoTimer = null;
+let turnoAttivatoPerDomanda = false;
+
+async function suonaBip(frequenza = 880, durata = 0.14) {
     try {
-        if (!audioCtx) {
+        if (!audioCtx || audioCtx.state === 'closed') {
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         }
-        if (audioCtx.state === 'suspended') {
-            audioCtx.resume();
+        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+            await audioCtx.resume();
         }
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = 'sine';
         osc.frequency.value = frequenza;
-        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durata);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -263,15 +267,15 @@ if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = () => { getVoceItaliana(); };
 }
 
-function testAudioIPhone() {
-    suonaBip(880, 0.15);
+async function testAudioIPhone() {
+    await suonaBip(880, 0.15);
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
-        u.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) u.voice = voce;
-        window.speechSynthesis.speak(u);
+        if (voce) window.currentUtterance.voice = voce;
+        window.speechSynthesis.speak(window.currentUtterance);
     } else {
         alert("Sintesi vocale non supportata su questo browser.");
     }
@@ -471,7 +475,7 @@ function fermaAscoltoTemporaneo() {
 }
 
 function riavviaAscoltoSeAttivo() {
-    if (faseCorrente === 'IDLE') return;
+    if (faseCorrente === 'IDLE' || assistenteStaParlando) return;
     if (!commandRecognition) initCommandRecognition();
     if (commandRecognition) {
         commandRecognition.onend = () => {
@@ -485,6 +489,7 @@ function riavviaAscoltoSeAttivo() {
 
 function fermaAscoltoDefinitivo() {
     faseCorrente = 'IDLE';
+    if (turnoTimer) clearTimeout(turnoTimer);
     fermaAscoltoTemporaneo();
 }
 
@@ -496,14 +501,13 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-function iniziaIntervista() {
+async function iniziaIntervista() {
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
 
-    // Sblocca AudioContext e SpeechSynthesis nel tocco sincrono dell'utente
-    suonaBip(660, 0.08);
+    await suonaBip(660, 0.08);
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
     }
@@ -514,7 +518,7 @@ function iniziaIntervista() {
     mostraELeggiDomanda();
 }
 
-function chiediComeRinominareFile() {
+async function chiediComeRinominareFile() {
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
@@ -524,38 +528,43 @@ function chiediComeRinominareFile() {
     faseCorrente = 'ASK_FILENAME';
     assistenteStaParlando = true;
     fermaAscoltoTemporaneo();
-    suonaBip(780, 0.08);
+    if (turnoTimer) clearTimeout(turnoTimer);
 
     const badge = document.getElementById('askFilenameBadge');
     badge.className = 'status-badge status-speaking';
     badge.textContent = 'ASSISTENTE IN VOCE...';
 
-    const avviaAscoltoNome = () => {
+    let attivato = false;
+    const avviaAscoltoNome = async () => {
+        if (attivato) return;
+        attivato = true;
+        if (turnoTimer) clearTimeout(turnoTimer);
         assistenteStaParlando = false;
         badge.className = 'status-badge status-listening';
-        badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-        suonaBip(1040, 0.1);
+        badge.textContent = '● BIP! PRONUNCIA IL NOME DEL FILE ORA';
+        await suonaBip(1040, 0.14);
         setTimeout(() => riavviaAscoltoSeAttivo(), 250);
     };
 
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
-        utter.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) utter.voice = voce;
+        if (voce) window.currentUtterance.voice = voce;
 
-        const fallbackTimer = setTimeout(avviaAscoltoNome, 3200);
-        utter.onend = () => { clearTimeout(fallbackTimer); avviaAscoltoNome(); };
-        utter.onerror = () => { clearTimeout(fallbackTimer); avviaAscoltoNome(); };
-        window.speechSynthesis.speak(utter);
+        turnoTimer = setTimeout(avviaAscoltoNome, 2600);
+        window.currentUtterance.onend = () => { avviaAscoltoNome(); };
+        window.currentUtterance.onerror = () => { avviaAscoltoNome(); };
+        window.speechSynthesis.speak(window.currentUtterance);
     } else {
         avviaAscoltoNome();
     }
 }
 
 function confermaNomeFile() {
-    window.speechSynthesis.cancel();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (turnoTimer) clearTimeout(turnoTimer);
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
@@ -595,36 +604,46 @@ function mostraELeggiDomanda() {
     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
     document.getElementById('liveTranscriptBox').innerHTML = rispostaCorrenteBuffer
         ? rispostaCorrenteBuffer
-        : '<span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>';
+        : '<span style="color:#7f8c8d;">Attendi il BIP e poi parla...</span>';
 
     const badge = document.getElementById('statusBadge');
     badge.className = 'status-badge status-speaking';
     badge.textContent = `DOMANDA ${indice + 1} DI ${DOMANDE.length} — ASCOLTA...`;
 
-    // Ferma temporaneamente il microfono prima della lettura per non silenziare l'altoparlante iOS
     assistenteStaParlando = true;
     fermaAscoltoTemporaneo();
-    suonaBip(780, 0.08);
+    if (turnoTimer) clearTimeout(turnoTimer);
+    turnoAttivatoPerDomanda = false;
 
-    const avviaTurnoUtente = () => {
+    const avviaTurnoUtente = async () => {
+        if (turnoAttivatoPerDomanda) return;
+        turnoAttivatoPerDomanda = true;
+        if (turnoTimer) clearTimeout(turnoTimer);
+
         assistenteStaParlando = false;
         badge.className = 'status-badge status-listening';
-        badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-        suonaBip(1040, 0.1);
-        setTimeout(() => riavviaAscoltoSeAttivo(), 250);
+        badge.textContent = '● BIP! RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+
+        // Emette sempre il BIP di fine domanda e riapre il microfono
+        await suonaBip(1040, 0.14);
+        setTimeout(() => riavviaAscoltoSeAttivo(), 200);
     };
 
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(testo);
-        utter.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance(testo);
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) utter.voice = voce;
+        if (voce) window.currentUtterance.voice = voce;
 
-        const fallbackTimer = setTimeout(avviaTurnoUtente, Math.max(3000, testo.length * 75));
-        utter.onend = () => { clearTimeout(fallbackTimer); avviaTurnoUtente(); };
-        utter.onerror = () => { clearTimeout(fallbackTimer); avviaTurnoUtente(); };
-        window.speechSynthesis.speak(utter);
+        // Timer garantito: se iOS non invoca onend, scatta comunque al termine stimato della frase
+        const durataStimataMs = Math.max(2400, testo.length * 68);
+        turnoTimer = setTimeout(avviaTurnoUtente, durataStimataMs);
+
+        window.currentUtterance.onend = () => { avviaTurnoUtente(); };
+        window.currentUtterance.onerror = () => { avviaTurnoUtente(); };
+
+        window.speechSynthesis.speak(window.currentUtterance);
     } else {
         avviaTurnoUtente();
     }
@@ -649,6 +668,7 @@ function ripetiDomanda() {
 function terminaIntervista() {
     salvaRispostaCorrente();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (turnoTimer) clearTimeout(turnoTimer);
     assistenteStaParlando = false;
     chiediComeRinominareFile();
 }
