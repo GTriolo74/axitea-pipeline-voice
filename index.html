@@ -100,8 +100,11 @@
                 <button type="button" class="btn btn-primary" onclick="iniziaIntervista()">
                     🎙️ Inizia Resoconto Vocale
                 </button>
+                <button type="button" class="btn btn-secondary" onclick="testAudioIPhone()">
+                    🔊 Prova Audio / Voce iPhone
+                </button>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
-                    Al termine verrà generato il file <code>PuzzlePipeline_&lt;Nome&gt;.json</code> da caricare in Dashboard.
+                    Assicurati che il selettore laterale dell'iPhone non sia su silenzioso. Al termine verrà salvato il file <code>PuzzlePipeline_&lt;Nome&gt;.json</code>.
                 </p>
             </div>
 
@@ -185,10 +188,6 @@
                 📄 Salva File Dati (.json)
             </button>
 
-            <button type="button" class="btn btn-secondary" id="btnSalvaAudioOpz" style="display:none;" onclick="salvaAudioSulTelefono()">
-                💾 Salva anche Audio (.webm)
-            </button>
-
             <button type="button" class="btn btn-danger" onclick="location.reload()">
                 🔄 Nuova Intervista
             </button>
@@ -223,20 +222,60 @@ const SERVIZI_VALIDI = [
     "Video-Sorveglianza", "Video-Termiche"
 ];
 
-let mediaRecorder = null;
-let audioChunks = [];
-let recordedBlob = null;
-let recordedAudioUrl = null;
 let indice = 0;
-let annullato = false;
 let nomePronunciatoFile = "";
-
 let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
 
 let commandRecognition = null;
-let faseCorrente = 'IDLE';
+let faseCorrente = 'IDLE'; // 'INTERVIEW' | 'ASK_FILENAME' | 'POST_AUDIO' | 'IDLE'
 let assistenteStaParlando = false;
+let audioCtx = null;
+
+function suonaBip(frequenza = 880, durata = 0.12) {
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = frequenza;
+        gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durata);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + durata);
+    } catch (e) {}
+}
+
+function getVoceItaliana() {
+    if (!('speechSynthesis' in window)) return null;
+    const voci = window.speechSynthesis.getVoices();
+    return voci.find(v => v.lang && v.lang.toLowerCase().startsWith('it')) || null;
+}
+
+if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => { getVoceItaliana(); };
+}
+
+function testAudioIPhone() {
+    suonaBip(880, 0.15);
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
+        u.lang = 'it-IT';
+        const voce = getVoceItaliana();
+        if (voce) u.voice = voce;
+        window.speechSynthesis.speak(u);
+    } else {
+        alert("Sintesi vocale non supportata su questo browser.");
+    }
+}
 
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
@@ -420,26 +459,33 @@ function initCommandRecognition() {
                 (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + testoProvvisorio;
         }
     };
-
-    commandRecognition.onend = () => {
-        if (faseCorrente !== 'IDLE') {
-            try { commandRecognition.start(); } catch (e) {}
-        }
-    };
 }
 
-function avviaAscoltoComandi() {
+function fermaAscoltoTemporaneo() {
+    if (commandRecognition) {
+        try {
+            commandRecognition.onend = null;
+            commandRecognition.stop();
+        } catch (e) {}
+    }
+}
+
+function riavviaAscoltoSeAttivo() {
+    if (faseCorrente === 'IDLE') return;
     if (!commandRecognition) initCommandRecognition();
     if (commandRecognition) {
+        commandRecognition.onend = () => {
+            if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
+                try { commandRecognition.start(); } catch (e) {}
+            }
+        };
         try { commandRecognition.start(); } catch (e) {}
     }
 }
 
-function fermaAscoltoComandi() {
+function fermaAscoltoDefinitivo() {
     faseCorrente = 'IDLE';
-    if (commandRecognition) {
-        try { commandRecognition.stop(); } catch (e) {}
-    }
+    fermaAscoltoTemporaneo();
 }
 
 function mostraComandoRilevato(msg) {
@@ -450,40 +496,19 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-async function iniziaIntervista() {
-    audioChunks = [];
-    annullato = false;
+function iniziaIntervista() {
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
 
-    // Prova ad attivare anche il registratore audio opzionale (non bloccante se non disponibile)
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
-            mediaRecorder.ondataavailable = e => {
-                if (e.data.size > 0) audioChunks.push(e.data);
-            };
-            mediaRecorder.onstop = () => {
-                stream.getTracks().forEach(t => t.stop());
-                if (!annullato && audioChunks.length > 0) {
-                    recordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-                    recordedAudioUrl = URL.createObjectURL(recordedBlob);
-                    const btnAudio = document.getElementById('btnSalvaAudioOpz');
-                    if (btnAudio) btnAudio.style.display = 'flex';
-                }
-            };
-            mediaRecorder.start();
-        } catch (err) {
-            console.warn("MediaRecorder non attivo, procedo con trascrizione/input:", err);
-        }
+    // Sblocca AudioContext e SpeechSynthesis nel tocco sincrono dell'utente
+    suonaBip(660, 0.08);
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
     }
 
     faseCorrente = 'INTERVIEW';
-    avviaAscoltoComandi();
-
     document.getElementById('startControls').style.display = 'none';
     document.getElementById('recordingControls').style.display = 'block';
     mostraELeggiDomanda();
@@ -497,23 +522,36 @@ function chiediComeRinominareFile() {
     document.getElementById('askFileSuffixInput').value = proposta;
 
     faseCorrente = 'ASK_FILENAME';
-    avviaAscoltoComandi();
+    assistenteStaParlando = true;
+    fermaAscoltoTemporaneo();
+    suonaBip(780, 0.08);
 
     const badge = document.getElementById('askFilenameBadge');
     badge.className = 'status-badge status-speaking';
     badge.textContent = 'ASSISTENTE IN VOCE...';
 
-    assistenteStaParlando = true;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
-    utter.lang = 'it-IT';
-    utter.onend = () => {
+    const avviaAscoltoNome = () => {
         assistenteStaParlando = false;
         badge.className = 'status-badge status-listening';
         badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
+        suonaBip(1040, 0.1);
+        setTimeout(() => riavviaAscoltoSeAttivo(), 250);
     };
-    utter.onerror = () => { assistenteStaParlando = false; };
-    window.speechSynthesis.speak(utter);
+
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
+        utter.lang = 'it-IT';
+        const voce = getVoceItaliana();
+        if (voce) utter.voice = voce;
+
+        const fallbackTimer = setTimeout(avviaAscoltoNome, 3200);
+        utter.onend = () => { clearTimeout(fallbackTimer); avviaAscoltoNome(); };
+        utter.onerror = () => { clearTimeout(fallbackTimer); avviaAscoltoNome(); };
+        window.speechSynthesis.speak(utter);
+    } else {
+        avviaAscoltoNome();
+    }
 }
 
 function confermaNomeFile() {
@@ -537,7 +575,7 @@ function confermaNomeFile() {
 
     aggiornaNomeDownload();
     faseCorrente = 'POST_AUDIO';
-    avviaAscoltoComandi();
+    riavviaAscoltoSeAttivo();
 }
 
 function mostraELeggiDomanda() {
@@ -563,17 +601,33 @@ function mostraELeggiDomanda() {
     badge.className = 'status-badge status-speaking';
     badge.textContent = `DOMANDA ${indice + 1} DI ${DOMANDE.length} — ASCOLTA...`;
 
+    // Ferma temporaneamente il microfono prima della lettura per non silenziare l'altoparlante iOS
     assistenteStaParlando = true;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(testo);
-    utter.lang = 'it-IT';
-    utter.onend = () => {
+    fermaAscoltoTemporaneo();
+    suonaBip(780, 0.08);
+
+    const avviaTurnoUtente = () => {
         assistenteStaParlando = false;
         badge.className = 'status-badge status-listening';
         badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+        suonaBip(1040, 0.1);
+        setTimeout(() => riavviaAscoltoSeAttivo(), 250);
     };
-    utter.onerror = () => { assistenteStaParlando = false; };
-    window.speechSynthesis.speak(utter);
+
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(testo);
+        utter.lang = 'it-IT';
+        const voce = getVoceItaliana();
+        if (voce) utter.voice = voce;
+
+        const fallbackTimer = setTimeout(avviaTurnoUtente, Math.max(3000, testo.length * 75));
+        utter.onend = () => { clearTimeout(fallbackTimer); avviaTurnoUtente(); };
+        utter.onerror = () => { clearTimeout(fallbackTimer); avviaTurnoUtente(); };
+        window.speechSynthesis.speak(utter);
+    } else {
+        avviaTurnoUtente();
+    }
 }
 
 function prossimaDomanda() {
@@ -594,38 +648,15 @@ function ripetiDomanda() {
 
 function terminaIntervista() {
     salvaRispostaCorrente();
-    window.speechSynthesis.cancel();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     assistenteStaParlando = false;
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
-    }
     chiediComeRinominareFile();
 }
 
 function annullaIntervista() {
-    annullato = true;
-    fermaAscoltoComandi();
-    window.speechSynthesis.cancel();
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
-    }
+    fermaAscoltoDefinitivo();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     location.reload();
-}
-
-async function scaricaOCondividiFile(fileObj, fallbackUrl) {
-    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
-        try {
-            await navigator.share({ files: [fileObj], title: fileObj.name });
-            return true;
-        } catch (err) {}
-    }
-    const a = document.createElement('a');
-    a.href = fallbackUrl;
-    a.download = fileObj.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    return true;
 }
 
 async function salvaDatiJsonSulTelefono() {
@@ -636,17 +667,21 @@ async function salvaDatiJsonSulTelefono() {
     const fileObj = new File([blob], nomeFile, { type: 'application/json' });
     const url = URL.createObjectURL(blob);
 
-    await scaricaOCondividiFile(fileObj, url);
+    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        try {
+            await navigator.share({ files: [fileObj], title: nomeFile });
+            document.getElementById('saveStatus').textContent = `✅ Salvato: ${nomeFile} (caricalo su Dashboard senza AI)`;
+            return;
+        } catch (err) {}
+    }
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nomeFile;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     document.getElementById('saveStatus').textContent = `✅ Salvato: ${nomeFile} (caricalo su Dashboard senza AI)`;
-}
-
-async function salvaAudioSulTelefono() {
-    if (!recordedBlob) return;
-    const nomeFile = `${getBaseNomeFile()}.webm`;
-    const fileObj = new File([recordedBlob], nomeFile, { type: recordedBlob.type || 'audio/webm' });
-
-    await scaricaOCondividiFile(fileObj, recordedAudioUrl);
-    document.getElementById('saveStatus').textContent = `✅ Salvato audio: ${nomeFile}`;
 }
 </script>
 
