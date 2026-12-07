@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Standalone - Axitea</title>
+    <title>Pipeline Vocale Axitea 1.3</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -18,7 +18,7 @@
             align-items: center;
             border-bottom: 2px solid #3498db;
         }
-        header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+        header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
         .badge-offline { background: #27ae60; color: #fff; font-size: 0.72rem; padding: 3px 8px; border-radius: 10px; font-weight: 700; }
         .container { flex: 1; padding: 18px; max-width: 540px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; }
         .card {
@@ -76,13 +76,19 @@
             color: #fff;
             font-size: 0.88rem;
         }
+        footer {
+            text-align: center;
+            padding: 10px;
+            font-size: 0.72rem;
+            color: #7f8c8d;
+        }
     </style>
 </head>
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea</h1>
-        <span class="badge-offline">STANDALONE JSON</span>
+        <h1>🎙️ Pipeline Vocale Axitea 1.3</h1>
+        <span class="badge-offline">REL 1.3</span>
     </header>
 
     <div class="container">
@@ -100,11 +106,12 @@
                 <button type="button" class="btn btn-primary" onclick="iniziaIntervista()">
                     🎙️ Inizia Resoconto Vocale
                 </button>
-                <button type="button" class="btn btn-secondary" onclick="testAudioIPhone()">
+                <button type="button" class="btn btn-secondary" onclick="testAudioGenerale()">
                     🔊 Prova Audio / Voce
                 </button>
-                <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
-                    Assicurati che il volume multimediale sia attivo (su iPhone verifica che il tasto laterale non sia su silenzioso). Attendi il BIP di fine domanda prima di rispondere.
+                <div id="testAudioFeedback" style="font-size: 0.82rem; color: #2ecc71; margin: 6px 0; font-weight: 600;"></div>
+                <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 6px;">
+                    Verifica che il volume multimediale sia attivo (su iPhone controlla che il tasto laterale non sia su silenzioso). Attendi il BIP prima di rispondere.
                 </p>
             </div>
 
@@ -196,6 +203,8 @@
 
     </div>
 
+    <footer>Pipeline Vocale Axitea &bull; Release 1.3</footer>
+
 <script>
 const DOMANDE = [
     {"campo": "codiceCliente", "domanda": "Domanda 1: Qual è il codice cliente, se già censito?"},
@@ -229,31 +238,56 @@ let rispostaCorrenteBuffer = "";
 let commandRecognition = null;
 let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
-let audioCtx = null;
 
-// Riferimenti globali per evitare che iOS Safari distrugga l'oggetto prima di onend
 window.currentUtterance = null;
 let turnoTimer = null;
 let turnoAttivatoPerDomanda = false;
 
-async function suonaBip(frequenza = 880, durata = 0.14) {
+function creaWavDataUri(frequenza = 950, durataSec = 0.16) {
+    const sampleRate = 22050;
+    const numSamples = Math.floor(sampleRate * durataSec);
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+
+    function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    }
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const env = Math.min(1, i / 200) * Math.min(1, (numSamples - i) / 400);
+        const sample = Math.sin(2 * Math.PI * frequenza * t) * 0.75 * env;
+        view.setInt16(44 + i * 2, sample * 32767, true);
+    }
+
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(binary);
+}
+
+const bipPlayer = new Audio(creaWavDataUri(980, 0.16));
+bipPlayer.preload = 'auto';
+
+function suonaBip() {
     try {
-        if (!audioCtx || audioCtx.state === 'closed') {
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
-            await audioCtx.resume();
-        }
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = frequenza;
-        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durata);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + durata);
+        bipPlayer.currentTime = 0;
+        const p = bipPlayer.play();
+        if (p && p.catch) p.catch(() => {});
     } catch (e) {}
 }
 
@@ -267,17 +301,23 @@ if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = () => { getVoceItaliana(); };
 }
 
-async function testAudioIPhone() {
-    await suonaBip(880, 0.15);
+function testAudioGenerale() {
+    suonaBip();
+    const fb = document.getElementById('testAudioFeedback');
+    if (fb) fb.textContent = "🔊 BIP inviato! Ascolta il messaggio vocale...";
+
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         window.currentUtterance = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
         window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
         if (voce) window.currentUtterance.voice = voce;
+        window.currentUtterance.onend = () => {
+            if (fb) fb.textContent = "✅ Test audio e voce completato!";
+        };
         window.speechSynthesis.speak(window.currentUtterance);
-    } else {
-        alert("Sintesi vocale non supportata su questo browser.");
+    } else if (fb) {
+        fb.textContent = "⚠️ Sintesi vocale non disponibile su questo browser (solo BIP).";
     }
 }
 
@@ -501,13 +541,13 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-async function iniziaIntervista() {
+function iniziaIntervista() {
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
 
-    await suonaBip(660, 0.08);
+    suonaBip();
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
     }
@@ -518,7 +558,7 @@ async function iniziaIntervista() {
     mostraELeggiDomanda();
 }
 
-async function chiediComeRinominareFile() {
+function chiediComeRinominareFile() {
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
@@ -535,14 +575,14 @@ async function chiediComeRinominareFile() {
     badge.textContent = 'ASSISTENTE IN VOCE...';
 
     let attivato = false;
-    const avviaAscoltoNome = async () => {
+    const avviaAscoltoNome = () => {
         if (attivato) return;
         attivato = true;
         if (turnoTimer) clearTimeout(turnoTimer);
         assistenteStaParlando = false;
         badge.className = 'status-badge status-listening';
         badge.textContent = '● BIP! PRONUNCIA IL NOME DEL FILE ORA';
-        await suonaBip(1040, 0.14);
+        suonaBip();
         setTimeout(() => riavviaAscoltoSeAttivo(), 250);
     };
 
@@ -615,7 +655,7 @@ function mostraELeggiDomanda() {
     if (turnoTimer) clearTimeout(turnoTimer);
     turnoAttivatoPerDomanda = false;
 
-    const avviaTurnoUtente = async () => {
+    const avviaTurnoUtente = () => {
         if (turnoAttivatoPerDomanda) return;
         turnoAttivatoPerDomanda = true;
         if (turnoTimer) clearTimeout(turnoTimer);
@@ -624,8 +664,7 @@ function mostraELeggiDomanda() {
         badge.className = 'status-badge status-listening';
         badge.textContent = '● BIP! RISPONDI ORA (POI DI\' "SUCCESSIVO")';
 
-        // Emette sempre il BIP di fine domanda e riapre il microfono
-        await suonaBip(1040, 0.14);
+        suonaBip();
         setTimeout(() => riavviaAscoltoSeAttivo(), 200);
     };
 
@@ -636,7 +675,6 @@ function mostraELeggiDomanda() {
         const voce = getVoceItaliana();
         if (voce) window.currentUtterance.voice = voce;
 
-        // Timer garantito: se iOS non invoca onend, scatta comunque al termine stimato della frase
         const durataStimataMs = Math.max(2400, testo.length * 68);
         turnoTimer = setTimeout(avviaTurnoUtente, durataStimataMs);
 
