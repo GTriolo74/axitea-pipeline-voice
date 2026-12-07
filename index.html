@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 1.3</title>
+    <title>Pipeline Vocale Axitea 1.4</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -87,8 +87,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 1.3</h1>
-        <span class="badge-offline">REL 1.3</span>
+        <h1>🎙️ Pipeline Vocale Axitea 1.4</h1>
+        <span class="badge-offline">REL 1.4</span>
     </header>
 
     <div class="container">
@@ -111,7 +111,7 @@
                 </button>
                 <div id="testAudioFeedback" style="font-size: 0.82rem; color: #2ecc71; margin: 6px 0; font-weight: 600;"></div>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 6px;">
-                    Verifica che il volume multimediale sia attivo (su iPhone controlla che il tasto laterale non sia su silenzioso). Attendi il BIP prima di rispondere.
+                    Verifica che il volume multimediale sia attivo (su iPhone controlla che il tasto laterale non sia su silenzioso). Attendi il BIP pieno prima di rispondere.
                 </p>
             </div>
 
@@ -203,7 +203,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 1.3</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 1.4</footer>
 
 <script>
 const DOMANDE = [
@@ -240,10 +240,12 @@ let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
 
 window.currentUtterance = null;
-let turnoTimer = null;
-let turnoAttivatoPerDomanda = false;
+let turnoParacaduteTimer = null;
+let sequenzaTimer = null;
+let sessioneDomandaToken = 0;
 
-function creaWavDataUri(frequenza = 950, durataSec = 0.16) {
+// Genera tono WAV lungo e pieno (320 ms a 950 Hz) con attacco morbido
+function creaWavDataUri(frequenza = 950, durataSec = 0.32) {
     const sampleRate = 22050;
     const numSamples = Math.floor(sampleRate * durataSec);
     const buffer = new ArrayBuffer(44 + numSamples * 2);
@@ -269,8 +271,8 @@ function creaWavDataUri(frequenza = 950, durataSec = 0.16) {
 
     for (let i = 0; i < numSamples; i++) {
         const t = i / sampleRate;
-        const env = Math.min(1, i / 200) * Math.min(1, (numSamples - i) / 400);
-        const sample = Math.sin(2 * Math.PI * frequenza * t) * 0.75 * env;
+        const env = Math.min(1, i / 300) * Math.min(1, (numSamples - i) / 600);
+        const sample = Math.sin(2 * Math.PI * frequenza * t) * 0.85 * env;
         view.setInt16(44 + i * 2, sample * 32767, true);
     }
 
@@ -280,15 +282,30 @@ function creaWavDataUri(frequenza = 950, durataSec = 0.16) {
     return 'data:audio/wav;base64,' + btoa(binary);
 }
 
-const bipPlayer = new Audio(creaWavDataUri(980, 0.16));
+const bipPlayer = new Audio(creaWavDataUri(950, 0.32));
 bipPlayer.preload = 'auto';
 
-function suonaBip() {
+function suonaBipPieno(onBipTerminato) {
+    let chiamato = false;
+    const fine = () => {
+        if (chiamato) return;
+        chiamato = true;
+        if (onBipTerminato) onBipTerminato();
+    };
+
     try {
+        bipPlayer.pause();
         bipPlayer.currentTime = 0;
+        bipPlayer.onended = () => setTimeout(fine, 80);
         const p = bipPlayer.play();
-        if (p && p.catch) p.catch(() => {});
-    } catch (e) {}
+        if (p && p.catch) {
+            p.catch(() => setTimeout(fine, 100));
+        }
+        // Fallback durata esatta del BIP (320ms + 120ms margine)
+        setTimeout(fine, 440);
+    } catch (e) {
+        setTimeout(fine, 100);
+    }
 }
 
 function getVoceItaliana() {
@@ -302,23 +319,24 @@ if ('speechSynthesis' in window) {
 }
 
 function testAudioGenerale() {
-    suonaBip();
     const fb = document.getElementById('testAudioFeedback');
-    if (fb) fb.textContent = "🔊 BIP inviato! Ascolta il messaggio vocale...";
+    if (fb) fb.textContent = "🔊 BIP in riproduzione...";
 
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        window.currentUtterance = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
-        window.currentUtterance.lang = 'it-IT';
-        const voce = getVoceItaliana();
-        if (voce) window.currentUtterance.voice = voce;
-        window.currentUtterance.onend = () => {
-            if (fb) fb.textContent = "✅ Test audio e voce completato!";
-        };
-        window.speechSynthesis.speak(window.currentUtterance);
-    } else if (fb) {
-        fb.textContent = "⚠️ Sintesi vocale non disponibile su questo browser (solo BIP).";
-    }
+    suonaBipPieno(() => {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            window.currentUtterance = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
+            window.currentUtterance.lang = 'it-IT';
+            const voce = getVoceItaliana();
+            if (voce) window.currentUtterance.voice = voce;
+            window.currentUtterance.onend = () => {
+                if (fb) fb.textContent = "✅ Test audio e voce completato!";
+            };
+            window.speechSynthesis.speak(window.currentUtterance);
+        } else if (fb) {
+            fb.textContent = "⚠️ Sintesi vocale non disponibile (solo BIP).";
+        }
+    });
 }
 
 function sanitizzaNomeFile(testo) {
@@ -505,11 +523,26 @@ function initCommandRecognition() {
     };
 }
 
+function pulisciTimerECodaVocale() {
+    sessioneDomandaToken++;
+    if (turnoParacaduteTimer) {
+        clearTimeout(turnoParacaduteTimer);
+        turnoParacaduteTimer = null;
+    }
+    if (sequenzaTimer) {
+        clearTimeout(sequenzaTimer);
+        sequenzaTimer = null;
+    }
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
+}
+
 function fermaAscoltoTemporaneo() {
     if (commandRecognition) {
         try {
             commandRecognition.onend = null;
-            commandRecognition.stop();
+            commandRecognition.abort ? commandRecognition.abort() : commandRecognition.stop();
         } catch (e) {}
     }
 }
@@ -529,7 +562,7 @@ function riavviaAscoltoSeAttivo() {
 
 function fermaAscoltoDefinitivo() {
     faseCorrente = 'IDLE';
-    if (turnoTimer) clearTimeout(turnoTimer);
+    pulisciTimerECodaVocale();
     fermaAscoltoTemporaneo();
 }
 
@@ -547,10 +580,15 @@ function iniziaIntervista() {
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
 
-    suonaBip();
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-    }
+    // Sblocca il player WAV nel tocco sincrono dell'utente senza troncare
+    try {
+        bipPlayer.volume = 0.01;
+        bipPlayer.play().then(() => {
+            bipPlayer.pause();
+            bipPlayer.currentTime = 0;
+            bipPlayer.volume = 1.0;
+        }).catch(() => { bipPlayer.volume = 1.0; });
+    } catch (e) {}
 
     faseCorrente = 'INTERVIEW';
     document.getElementById('startControls').style.display = 'none';
@@ -559,6 +597,9 @@ function iniziaIntervista() {
 }
 
 function chiediComeRinominareFile() {
+    pulisciTimerECodaVocale();
+    const tokenCorrente = sessioneDomandaToken;
+
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
@@ -568,7 +609,6 @@ function chiediComeRinominareFile() {
     faseCorrente = 'ASK_FILENAME';
     assistenteStaParlando = true;
     fermaAscoltoTemporaneo();
-    if (turnoTimer) clearTimeout(turnoTimer);
 
     const badge = document.getElementById('askFilenameBadge');
     badge.className = 'status-badge status-speaking';
@@ -576,35 +616,41 @@ function chiediComeRinominareFile() {
 
     let attivato = false;
     const avviaAscoltoNome = () => {
-        if (attivato) return;
+        if (attivato || tokenCorrente !== sessioneDomandaToken) return;
         attivato = true;
-        if (turnoTimer) clearTimeout(turnoTimer);
-        assistenteStaParlando = false;
-        badge.className = 'status-badge status-listening';
-        badge.textContent = '● BIP! PRONUNCIA IL NOME DEL FILE ORA';
-        suonaBip();
-        setTimeout(() => riavviaAscoltoSeAttivo(), 250);
+        if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
+
+        // Emette prima il BIP pieno, poi apre il microfono solo a BIP concluso
+        suonaBipPieno(() => {
+            if (tokenCorrente !== sessioneDomandaToken) return;
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● BIP! PRONUNCIA IL NOME DEL FILE ORA';
+            riavviaAscoltoSeAttivo();
+        });
     };
 
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        window.currentUtterance = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
-        window.currentUtterance.lang = 'it-IT';
-        const voce = getVoceItaliana();
-        if (voce) window.currentUtterance.voice = voce;
+    // Attende 450ms affinché iOS rilasci il microfono e ripristini l'altoparlante pieno
+    sequenzaTimer = setTimeout(() => {
+        if (tokenCorrente !== sessioneDomandaToken) return;
+        if ('speechSynthesis' in window) {
+            window.currentUtterance = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
+            window.currentUtterance.lang = 'it-IT';
+            const voce = getVoceItaliana();
+            if (voce) window.currentUtterance.voice = voce;
 
-        turnoTimer = setTimeout(avviaAscoltoNome, 2600);
-        window.currentUtterance.onend = () => { avviaAscoltoNome(); };
-        window.currentUtterance.onerror = () => { avviaAscoltoNome(); };
-        window.speechSynthesis.speak(window.currentUtterance);
-    } else {
-        avviaAscoltoNome();
-    }
+            turnoParacaduteTimer = setTimeout(avviaAscoltoNome, 8000);
+            window.currentUtterance.onend = () => { avviaAscoltoNome(); };
+            window.currentUtterance.onerror = () => { avviaAscoltoNome(); };
+            window.speechSynthesis.speak(window.currentUtterance);
+        } else {
+            avviaAscoltoNome();
+        }
+    }, 450);
 }
 
 function confermaNomeFile() {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    if (turnoTimer) clearTimeout(turnoTimer);
+    pulisciTimerECodaVocale();
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
@@ -633,6 +679,9 @@ function mostraELeggiDomanda() {
         return;
     }
 
+    pulisciTimerECodaVocale();
+    const tokenCorrente = sessioneDomandaToken;
+
     const perc = Math.round(((indice + 1) / DOMANDE.length) * 100);
     document.getElementById('progressFill').style.width = perc + '%';
 
@@ -644,7 +693,7 @@ function mostraELeggiDomanda() {
     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
     document.getElementById('liveTranscriptBox').innerHTML = rispostaCorrenteBuffer
         ? rispostaCorrenteBuffer
-        : '<span style="color:#7f8c8d;">Attendi il BIP e poi parla...</span>';
+        : '<span style="color:#7f8c8d;">Ascolta tutta la domanda e attendi il BIP...</span>';
 
     const badge = document.getElementById('statusBadge');
     badge.className = 'status-badge status-speaking';
@@ -652,39 +701,49 @@ function mostraELeggiDomanda() {
 
     assistenteStaParlando = true;
     fermaAscoltoTemporaneo();
-    if (turnoTimer) clearTimeout(turnoTimer);
-    turnoAttivatoPerDomanda = false;
 
+    let turnoAttivato = false;
     const avviaTurnoUtente = () => {
-        if (turnoAttivatoPerDomanda) return;
-        turnoAttivatoPerDomanda = true;
-        if (turnoTimer) clearTimeout(turnoTimer);
+        if (turnoAttivato || tokenCorrente !== sessioneDomandaToken) return;
+        turnoAttivato = true;
+        if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
 
-        assistenteStaParlando = false;
-        badge.className = 'status-badge status-listening';
-        badge.textContent = '● BIP! RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-
-        suonaBip();
-        setTimeout(() => riavviaAscoltoSeAttivo(), 200);
+        // 1. Emette il BIP pieno da 320ms PRIMA di riaprire il microfono (così non viene mai tagliato)
+        suonaBipPieno(() => {
+            if (tokenCorrente !== sessioneDomandaToken) return;
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+            // 2. Solo dopo la fine del BIP apre il microfono per ascoltare l'utente
+            riavviaAscoltoSeAttivo();
+        });
     };
 
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        window.currentUtterance = new SpeechSynthesisUtterance(testo);
-        window.currentUtterance.lang = 'it-IT';
-        const voce = getVoceItaliana();
-        if (voce) window.currentUtterance.voice = voce;
+    // Attende 450ms dopo lo stop del microfono prima di far parlare l'assistente su iOS
+    sequenzaTimer = setTimeout(() => {
+        if (tokenCorrente !== sessioneDomandaToken) return;
 
-        const durataStimataMs = Math.max(2400, testo.length * 68);
-        turnoTimer = setTimeout(avviaTurnoUtente, durataStimataMs);
+        if ('speechSynthesis' in window) {
+            window.currentUtterance = new SpeechSynthesisUtterance(testo);
+            window.currentUtterance.lang = 'it-IT';
+            const voce = getVoceItaliana();
+            if (voce) window.currentUtterance.voice = voce;
 
-        window.currentUtterance.onend = () => { avviaTurnoUtente(); };
-        window.currentUtterance.onerror = () => { avviaTurnoUtente(); };
+            // Paracadute lungo (12s): non interrompe MAI la lettura normale, interviene solo se iOS si blocca
+            turnoParacaduteTimer = setTimeout(avviaTurnoUtente, 12000);
 
-        window.speechSynthesis.speak(window.currentUtterance);
-    } else {
-        avviaTurnoUtente();
-    }
+            window.currentUtterance.onend = () => {
+                setTimeout(avviaTurnoUtente, 120);
+            };
+            window.currentUtterance.onerror = () => {
+                setTimeout(avviaTurnoUtente, 120);
+            };
+
+            window.speechSynthesis.speak(window.currentUtterance);
+        } else {
+            avviaTurnoUtente();
+        }
+    }, 450);
 }
 
 function prossimaDomanda() {
@@ -705,15 +764,13 @@ function ripetiDomanda() {
 
 function terminaIntervista() {
     salvaRispostaCorrente();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    if (turnoTimer) clearTimeout(turnoTimer);
+    pulisciTimerECodaVocale();
     assistenteStaParlando = false;
     chiediComeRinominareFile();
 }
 
 function annullaIntervista() {
     fermaAscoltoDefinitivo();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     location.reload();
 }
 
