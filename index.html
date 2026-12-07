@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Pipeline Vocale Standalone - Axitea</title>
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
+        header {
+            background: #2c3e50;
+            padding: 14px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #3498db;
+        }
+        header h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+        .badge-offline { background: #27ae60; color: #fff; font-size: 0.72rem; padding: 3px 8px; border-radius: 10px; font-weight: 700; }
+        .container { flex: 1; padding: 18px; max-width: 540px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; }
+        .card {
+            background: #243342;
+            border-radius: 16px;
+            padding: 22px 18px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            margin-bottom: 16px;
+            text-align: center;
+        }
+        .progress-bar { width: 100%; height: 6px; background: #34495e; border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
+        .progress-fill { height: 100%; background: #2ecc71; width: 0%; transition: width 0.3s ease; }
+        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; background: #34495e; color: #bdc3c7; }
+        .status-speaking { background: #2980b9; color: #fff; }
+        .status-listening { background: #e74c3c; color: #fff; animation: pulse 1.4s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
+        .question-text { font-size: 1.25rem; font-weight: 600; line-height: 1.4; min-height: 75px; display: flex; align-items: center; justify-content: center; color: #ffffff; margin: 8px 0; }
+        .live-transcript-box {
+            background: #1a252f;
+            border: 1px dashed #3498db;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 0.85rem;
+            color: #2ecc71;
+            min-height: 44px;
+            margin-bottom: 12px;
+            text-align: left;
+        }
+        .voice-hint { background: #1a252f; border-radius: 8px; padding: 8px 12px; font-size: 0.78rem; color: #95a5a6; margin-bottom: 14px; line-height: 1.4; }
+        .voice-hint strong { color: #3498db; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 1.02rem; font-weight: 700; cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background: #e67e22; color: white; font-size: 1.15rem; padding: 20px; }
+        .btn-next { background: #3498db; color: white; font-size: 1.05rem; padding: 16px; }
+        .btn-prev { background: #2c3e50; color: #ecf0f1; border: 1px solid #46627f; font-size: 0.95rem; padding: 14px; }
+        .btn-success { background: #27ae60; color: white; }
+        .btn-secondary { background: #34495e; color: #ecf0f1; }
+        .btn-danger { background: transparent; border: 1px solid #7f8c8d; color: #bdc3c7; font-size: 0.88rem; padding: 11px; }
+        .filename-box { background: #1a252f; border: 1px solid #46627f; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: left; }
+        .filename-box label { display: block; font-size: 0.78rem; color: #95a5a6; margin-bottom: 6px; font-weight: 600; }
+        .filename-input-row { display: flex; align-items: center; background: #243342; border: 1px solid #3498db; border-radius: 8px; padding: 0 10px; }
+        .filename-prefix { color: #3498db; font-weight: 700; font-size: 0.92rem; white-space: nowrap; }
+        .filename-input-row input { border: none; background: transparent; color: #ffffff; font-size: 0.95rem; font-weight: 600; padding: 10px 4px; width: 100%; outline: none; }
+        .filename-ext { color: #95a5a6; font-size: 0.85rem; white-space: nowrap; }
+        .summary-list { text-align: left; background: #1a252f; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.82rem; max-height: 200px; overflow-y: auto; }
+        .summary-list div { padding: 4px 0; border-bottom: 1px solid #243342; }
+        .summary-list strong { color: #3498db; }
+        .manual-edit-input {
+            width: 100%;
+            margin-top: 6px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #46627f;
+            background: #1a252f;
+            color: #fff;
+            font-size: 0.88rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🎙️ Pipeline Vocale Axitea</h1>
+        <span class="badge-offline">STANDALONE JSON</span>
+    </header>
+
+    <div class="container">
+
+        <!-- SCHERMATA 1 & 2: AVVIO E INTERVISTA -->
+        <div id="interviewCard" class="card">
+            <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+            <div id="statusBadge" class="status-badge">PRONTO ALL'AVVIO</div>
+
+            <div id="questionText" class="question-text">
+                Premi il pulsante per iniziare il resoconto vocale e generare il file JSON per la Dashboard.
+            </div>
+
+            <div id="startControls">
+                <button type="button" class="btn btn-primary" onclick="iniziaIntervista()">
+                    🎙️ Inizia Resoconto Vocale
+                </button>
+                <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
+                    Al termine verrà generato il file <code>PuzzlePipeline_&lt;Nome&gt;.json</code> da caricare in Dashboard.
+                </p>
+            </div>
+
+            <div id="recordingControls" style="display: none;">
+                <div id="liveTranscriptBox" class="live-transcript-box">
+                    <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
+                </div>
+
+                <!-- Campo correttivo manuale opzionale mentre si risponde -->
+                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Oppure scrivi/correggi qui la risposta..." oninput="aggiornaDaInputManuale(this.value)">
+
+                <div class="voice-hint" style="margin-top: 10px;">
+                    🗣️ Comandi vocali: pronuncia <strong>"Successivo"</strong>, <strong>"Salta"</strong>, <strong>"Precedente"</strong> o <strong>"Termina"</strong>.
+                    <div id="lastCommandDetected" style="color: #2ecc71; margin-top: 4px; font-weight: 600;"></div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-bottom: 10px;">
+                    <button type="button" class="btn btn-prev" style="margin-bottom: 0;" onclick="domandaPrecedente()">
+                        ⏮️ Precedente
+                    </button>
+                    <button type="button" class="btn btn-next" style="margin-bottom: 0;" onclick="prossimaDomanda()">
+                        ⏭️ Successivo
+                    </button>
+                </div>
+
+                <button type="button" class="btn btn-secondary" onclick="ripetiDomanda()">
+                    🔁 Ripeti Domanda
+                </button>
+                <button type="button" class="btn btn-success" onclick="terminaIntervista()">
+                    ✅ Termina Intervista
+                </button>
+                <button type="button" class="btn btn-danger" onclick="annullaIntervista()">
+                    ✖ Annulla
+                </button>
+            </div>
+        </div>
+
+        <!-- SCHERMATA 2.5: CHIEDE COME RINOMINARE IL FILE -->
+        <div id="askFilenameCard" class="card" style="display: none;">
+            <div id="askFilenameBadge" class="status-badge status-speaking">ASSISTENTE IN VOCE...</div>
+            <div class="question-text" style="min-height: 60px;">
+                Come vuoi rinominare il file?
+            </div>
+            <p style="font-size: 0.82rem; color: #95a5a6; margin-bottom: 12px;">
+                Pronuncia il nome del cliente/progetto oppure <strong>"Conferma"</strong>.
+            </p>
+
+            <div class="filename-box">
+                <label for="askFileSuffixInput">Nome file:</label>
+                <div class="filename-input-row">
+                    <span class="filename-prefix">PuzzlePipeline_</span>
+                    <input type="text" id="askFileSuffixInput" placeholder="Nome_Prospect">
+                    <span class="filename-ext">.json</span>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-success" onclick="confermaNomeFile()">
+                ✅ Conferma Nome File
+            </button>
+        </div>
+
+        <!-- SCHERMATA 3: SALVATAGGIO FILE JSON -->
+        <div id="postAudioCard" class="card" style="display: none;">
+            <div class="status-badge status-listening">● FILE JSON PRONTO</div>
+            <p style="font-size: 0.85rem; color: #bdc3c7; margin-bottom: 10px;">
+                Salva il file <strong>.json</strong> sul dispositivo e caricalo in <strong>Dashboard &rarr; Carica Dati / Audio (Senza AI)</strong>.
+            </p>
+
+            <div id="summaryList" class="summary-list"></div>
+
+            <div class="filename-box">
+                <label for="customFileSuffix">Nome File JSON:</label>
+                <div class="filename-input-row">
+                    <span class="filename-prefix">PuzzlePipeline_</span>
+                    <input type="text" id="customFileSuffix" oninput="aggiornaNomeDownload()">
+                    <span class="filename-ext">.json</span>
+                </div>
+            </div>
+
+            <button type="button" class="btn btn-success" onclick="salvaDatiJsonSulTelefono()">
+                📄 Salva File Dati (.json)
+            </button>
+
+            <button type="button" class="btn btn-secondary" id="btnSalvaAudioOpz" style="display:none;" onclick="salvaAudioSulTelefono()">
+                💾 Salva anche Audio (.webm)
+            </button>
+
+            <button type="button" class="btn btn-danger" onclick="location.reload()">
+                🔄 Nuova Intervista
+            </button>
+
+            <div id="saveStatus" style="margin-top: 8px; font-size: 0.88rem; font-weight: 600; color: #2ecc71;"></div>
+        </div>
+
+    </div>
+
+<script>
+const DOMANDE = [
+    {"campo": "codiceCliente", "domanda": "Domanda 1: Qual è il codice cliente, se già censito?"},
+    {"campo": "nomeProspect", "domanda": "Domanda 2: Qual è il nome dell'azienda prospect?"},
+    {"campo": "SitoWeb", "domanda": "Domanda 3: Qual è il sito web dell'azienda?"},
+    {"campo": "Indirizzo_Prospect", "domanda": "Domanda 4: Qual è l'indirizzo e la città del prospect?"},
+    {"campo": "Referente", "domanda": "Domanda 5: Chi è il referente aziendale?"},
+    {"campo": "Ruolo", "domanda": "Domanda 6: Qual è il ruolo aziendale del referente?"},
+    {"campo": "Telefono", "domanda": "Domanda 7: Qual è il numero di telefono del referente?"},
+    {"campo": "PreSales", "domanda": "Domanda 8: Chi è il Pre-sales assegnato alla trattativa?"},
+    {"campo": "Sales", "domanda": "Domanda 9: Chi è il commerciale Sales titolare della trattativa?"},
+    {"campo": "Confidenza", "domanda": "Domanda 10: Qual è la percentuale di confidenza? Scegli tra 10, 30, 50, 70 o 100 per cento."},
+    {"campo": "Servizio", "domanda": "Domanda 11: Quale servizio Axitea stai proponendo e di che tipo specifico si tratta?"},
+    {"campo": "Canone", "domanda": "Domanda 12: Qual è l'importo del delta canone, del canone totale e dell'eventuale vendita una tantum?"},
+    {"campo": "data_fine", "domanda": "Domanda 13: Qual è la data prevista di chiusura?"},
+    {"campo": "Note", "domanda": "Domanda 14: Aggiungi ora tutte le note tecniche e commerciali rilevanti per l'offerta."}
+];
+
+const SERVIZI_VALIDI = [
+    "AIVS", "AIVP", "Anti-intrusione", "AI-Video", "Anti-Incendio",
+    "Consulting", "Controllo-Accessi", "Cyber", "Foto-Allarme",
+    "Manutenzione", "Psim", "Satellite", "Trasformazione",
+    "Video-Sorveglianza", "Video-Termiche"
+];
+
+let mediaRecorder = null;
+let audioChunks = [];
+let recordedBlob = null;
+let recordedAudioUrl = null;
+let indice = 0;
+let annullato = false;
+let nomePronunciatoFile = "";
+
+let risposteRaccolte = {};
+let rispostaCorrenteBuffer = "";
+
+let commandRecognition = null;
+let faseCorrente = 'IDLE';
+let assistenteStaParlando = false;
+
+function sanitizzaNomeFile(testo) {
+    if (!testo) return "";
+    let pulito = testo
+        .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)\b/gi, "")
+        .trim();
+    return pulito.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\-àèéìòùÀÈÉÌÒÙ]/g, "");
+}
+
+function getBaseNomeFile() {
+    const inputSuffix = document.getElementById('customFileSuffix');
+    let suffisso = inputSuffix ? sanitizzaNomeFile(inputSuffix.value) : sanitizzaNomeFile(nomePronunciatoFile);
+    if (!suffisso) {
+        suffisso = new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+    }
+    return `PuzzlePipeline_${suffisso}`;
+}
+
+function aggiornaNomeDownload() {
+    document.getElementById('saveStatus').textContent = `Pronto: ${getBaseNomeFile()}.json`;
+}
+
+function aggiornaDaInputManuale(valore) {
+    rispostaCorrenteBuffer = valore;
+    document.getElementById('liveTranscriptBox').textContent = valore || "Risposta rilevata per questo campo...";
+}
+
+function salvaRispostaCorrente() {
+    if (!DOMANDE[indice]) return;
+    const campo = DOMANDE[indice].campo;
+    const testoPulito = rispostaCorrenteBuffer.trim();
+    if (testoPulito && !/^(salta|nessuno|non lo so|zero)$/i.test(testoPulito)) {
+        risposteRaccolte[campo] = testoPulito;
+        if (campo === 'nomeProspect' && !nomePronunciatoFile) {
+            nomePronunciatoFile = sanitizzaNomeFile(testoPulito);
+        }
+    } else if (!testoPulito) {
+        delete risposteRaccolte[campo];
+    }
+    rispostaCorrenteBuffer = "";
+}
+
+function normalizzaNumero(str) {
+    if (!str) return "";
+    const n = parseFloat(str.replace(",", "."));
+    return isNaN(n) ? "" : String(n);
+}
+
+function costruisciPayloadStrutturato() {
+    let referente = risposteRaccolte.Referente || "";
+    let ruolo = risposteRaccolte.Ruolo || "";
+
+    if (referente && !ruolo) {
+        const matchRuolo = referente.match(/^(.+?)(?:,|\s+ruolo|\s+che\s+è|\s+fa\s+il)\s+(.+)$/i);
+        if (matchRuolo) {
+            referente = matchRuolo[1].trim();
+            ruolo = matchRuolo[2].trim();
+        }
+    }
+
+    const out = {
+        codiceCliente: risposteRaccolte.codiceCliente || "",
+        nomeProspect: risposteRaccolte.nomeProspect || "",
+        SitoWeb: (risposteRaccolte.SitoWeb || "").toLowerCase().replace(/\s+/g, ""),
+        Indirizzo_Prospect: risposteRaccolte.Indirizzo_Prospect || "",
+        Referente: referente,
+        Ruolo: ruolo,
+        Telefono: (risposteRaccolte.Telefono || "").replace(/[^\d+]/g, ""),
+        PreSales: risposteRaccolte.PreSales || "",
+        Sales: risposteRaccolte.Sales || "",
+        Confidenza: "",
+        Servizio: "",
+        Tipo_Servizio: "",
+        Canone: "",
+        CanoneTotale: "",
+        ValoreVenditaUT: "",
+        data_fine: "",
+        Note: risposteRaccolte.Note || ""
+    };
+
+    if (risposteRaccolte.Confidenza) {
+        const mConf = risposteRaccolte.Confidenza.match(/\b(10|30|50|70|100)\b/);
+        if (mConf) out.Confidenza = mConf[1];
+    }
+
+    if (risposteRaccolte.Servizio) {
+        const sLower = risposteRaccolte.Servizio.toLowerCase();
+        const trovato = SERVIZI_VALIDI.find(s => sLower.includes(s.toLowerCase().replace("-", " ")) || sLower.includes(s.toLowerCase()));
+        if (trovato) {
+            out.Servizio = trovato;
+            const resto = risposteRaccolte.Servizio.replace(new RegExp(trovato.replace("-", "[- ]?"), "i"), "").trim();
+            if (resto) out.Tipo_Servizio = resto;
+        } else {
+            out.Tipo_Servizio = risposteRaccolte.Servizio;
+        }
+    }
+
+    if (risposteRaccolte.Canone) {
+        const nums = risposteRaccolte.Canone.match(/\d+(?:[.,]\d+)?/g);
+        if (nums && nums.length > 0) {
+            out.Canone = normalizzaNumero(nums[0]);
+            if (nums[1]) out.CanoneTotale = normalizzaNumero(nums[1]);
+            if (nums[2]) out.ValoreVenditaUT = normalizzaNumero(nums[2]);
+        }
+    }
+
+    if (risposteRaccolte.data_fine) {
+        const mData = risposteRaccolte.data_fine.match(/(\d{1,2})[\/\-\s](\d{1,2})[\/\-\s](\d{4})/);
+        if (mData) {
+            out.data_fine = `${mData[3]}-${mData[2].padStart(2, '0')}-${mData[1].padStart(2, '0')}`;
+        }
+    }
+
+    return out;
+}
+
+function initCommandRecognition() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    commandRecognition = new SpeechRec();
+    commandRecognition.lang = 'it-IT';
+    commandRecognition.continuous = true;
+    commandRecognition.interimResults = true;
+
+    commandRecognition.onresult = (event) => {
+        if (assistenteStaParlando) return;
+
+        let testoProvvisorio = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            const testoOriginale = event.results[i][0].transcript.trim();
+            const testo = testoOriginale.toLowerCase();
+            if (!testo) continue;
+
+            if (!event.results[i].isFinal) {
+                testoProvvisorio += testoOriginale + " ";
+                continue;
+            }
+
+            if (faseCorrente === 'INTERVIEW') {
+                const senzaComandi = testoOriginale
+                    .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
+                    .trim();
+
+                if (senzaComandi) {
+                    rispostaCorrenteBuffer += (rispostaCorrenteBuffer ? " " : "") + senzaComandi;
+                    document.getElementById('liveTranscriptBox').textContent = rispostaCorrenteBuffer;
+                    document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
+                }
+
+                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
+                    mostraComandoRilevato('⏭️ Comando: "Successivo"');
+                    prossimaDomanda();
+                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
+                    mostraComandoRilevato('⏮️ Comando: "Precedente"');
+                    domandaPrecedente();
+                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
+                    mostraComandoRilevato('✅ Comando: "Termina"');
+                    terminaIntervista();
+                }
+            } else if (faseCorrente === 'ASK_FILENAME') {
+                if (/^(salta|conferma|va bene|ok|lascia così|così)$/i.test(testo)) {
+                    confermaNomeFile();
+                } else {
+                    const nuovoSuffisso = sanitizzaNomeFile(testoOriginale);
+                    if (nuovoSuffisso.length > 0) {
+                        nomePronunciatoFile = nuovoSuffisso;
+                        document.getElementById('askFileSuffixInput').value = nuovoSuffisso;
+                        confermaNomeFile();
+                    }
+                }
+            } else if (faseCorrente === 'POST_AUDIO') {
+                if (testo.includes('salva')) {
+                    salvaDatiJsonSulTelefono();
+                }
+            }
+        }
+
+        if (faseCorrente === 'INTERVIEW' && testoProvvisorio) {
+            document.getElementById('liveTranscriptBox').textContent =
+                (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + testoProvvisorio;
+        }
+    };
+
+    commandRecognition.onend = () => {
+        if (faseCorrente !== 'IDLE') {
+            try { commandRecognition.start(); } catch (e) {}
+        }
+    };
+}
+
+function avviaAscoltoComandi() {
+    if (!commandRecognition) initCommandRecognition();
+    if (commandRecognition) {
+        try { commandRecognition.start(); } catch (e) {}
+    }
+}
+
+function fermaAscoltoComandi() {
+    faseCorrente = 'IDLE';
+    if (commandRecognition) {
+        try { commandRecognition.stop(); } catch (e) {}
+    }
+}
+
+function mostraComandoRilevato(msg) {
+    const el = document.getElementById('lastCommandDetected');
+    if (el) {
+        el.textContent = msg;
+        setTimeout(() => { el.textContent = ''; }, 2500);
+    }
+}
+
+async function iniziaIntervista() {
+    audioChunks = [];
+    annullato = false;
+    indice = 0;
+    nomePronunciatoFile = "";
+    risposteRaccolte = {};
+    rispostaCorrenteBuffer = "";
+
+    // Prova ad attivare anche il registratore audio opzionale (non bloccante se non disponibile)
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => {
+                if (e.data.size > 0) audioChunks.push(e.data);
+            };
+            mediaRecorder.onstop = () => {
+                stream.getTracks().forEach(t => t.stop());
+                if (!annullato && audioChunks.length > 0) {
+                    recordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                    recordedAudioUrl = URL.createObjectURL(recordedBlob);
+                    const btnAudio = document.getElementById('btnSalvaAudioOpz');
+                    if (btnAudio) btnAudio.style.display = 'flex';
+                }
+            };
+            mediaRecorder.start();
+        } catch (err) {
+            console.warn("MediaRecorder non attivo, procedo con trascrizione/input:", err);
+        }
+    }
+
+    faseCorrente = 'INTERVIEW';
+    avviaAscoltoComandi();
+
+    document.getElementById('startControls').style.display = 'none';
+    document.getElementById('recordingControls').style.display = 'block';
+    mostraELeggiDomanda();
+}
+
+function chiediComeRinominareFile() {
+    document.getElementById('interviewCard').style.display = 'none';
+    document.getElementById('askFilenameCard').style.display = 'block';
+
+    const proposta = nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+    document.getElementById('askFileSuffixInput').value = proposta;
+
+    faseCorrente = 'ASK_FILENAME';
+    avviaAscoltoComandi();
+
+    const badge = document.getElementById('askFilenameBadge');
+    badge.className = 'status-badge status-speaking';
+    badge.textContent = 'ASSISTENTE IN VOCE...';
+
+    assistenteStaParlando = true;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
+    utter.lang = 'it-IT';
+    utter.onend = () => {
+        assistenteStaParlando = false;
+        badge.className = 'status-badge status-listening';
+        badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
+    };
+    utter.onerror = () => { assistenteStaParlando = false; };
+    window.speechSynthesis.speak(utter);
+}
+
+function confermaNomeFile() {
+    window.speechSynthesis.cancel();
+    assistenteStaParlando = false;
+
+    const valInput = document.getElementById('askFileSuffixInput').value;
+    const suffissoFinale = sanitizzaNomeFile(valInput) || nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+    nomePronunciatoFile = suffissoFinale;
+
+    document.getElementById('askFilenameCard').style.display = 'none';
+    document.getElementById('postAudioCard').style.display = 'block';
+    document.getElementById('customFileSuffix').value = suffissoFinale;
+
+    const payload = costruisciPayloadStrutturato();
+    const summaryEl = document.getElementById('summaryList');
+    summaryEl.innerHTML = Object.entries(payload)
+        .filter(([_, v]) => v !== "")
+        .map(([k, v]) => `<div><strong>${k}:</strong> ${v}</div>`)
+        .join("") || "<div>Nessun campo compilato</div>";
+
+    aggiornaNomeDownload();
+    faseCorrente = 'POST_AUDIO';
+    avviaAscoltoComandi();
+}
+
+function mostraELeggiDomanda() {
+    if (indice >= DOMANDE.length) {
+        terminaIntervista();
+        return;
+    }
+
+    const perc = Math.round(((indice + 1) / DOMANDE.length) * 100);
+    document.getElementById('progressFill').style.width = perc + '%';
+
+    const testo = DOMANDE[indice].domanda;
+    document.getElementById('questionText').textContent = testo;
+
+    const campoAttuale = DOMANDE[indice].campo;
+    rispostaCorrenteBuffer = risposteRaccolte[campoAttuale] || "";
+    document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
+    document.getElementById('liveTranscriptBox').innerHTML = rispostaCorrenteBuffer
+        ? rispostaCorrenteBuffer
+        : '<span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>';
+
+    const badge = document.getElementById('statusBadge');
+    badge.className = 'status-badge status-speaking';
+    badge.textContent = `DOMANDA ${indice + 1} DI ${DOMANDE.length} — ASCOLTA...`;
+
+    assistenteStaParlando = true;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(testo);
+    utter.lang = 'it-IT';
+    utter.onend = () => {
+        assistenteStaParlando = false;
+        badge.className = 'status-badge status-listening';
+        badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+    };
+    utter.onerror = () => { assistenteStaParlando = false; };
+    window.speechSynthesis.speak(utter);
+}
+
+function prossimaDomanda() {
+    salvaRispostaCorrente();
+    indice++;
+    mostraELeggiDomanda();
+}
+
+function domandaPrecedente() {
+    salvaRispostaCorrente();
+    if (indice > 0) indice--;
+    mostraELeggiDomanda();
+}
+
+function ripetiDomanda() {
+    mostraELeggiDomanda();
+}
+
+function terminaIntervista() {
+    salvaRispostaCorrente();
+    window.speechSynthesis.cancel();
+    assistenteStaParlando = false;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+    chiediComeRinominareFile();
+}
+
+function annullaIntervista() {
+    annullato = true;
+    fermaAscoltoComandi();
+    window.speechSynthesis.cancel();
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+    location.reload();
+}
+
+async function scaricaOCondividiFile(fileObj, fallbackUrl) {
+    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        try {
+            await navigator.share({ files: [fileObj], title: fileObj.name });
+            return true;
+        } catch (err) {}
+    }
+    const a = document.createElement('a');
+    a.href = fallbackUrl;
+    a.download = fileObj.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    return true;
+}
+
+async function salvaDatiJsonSulTelefono() {
+    const payload = costruisciPayloadStrutturato();
+    const jsonString = JSON.stringify(payload, null, 2);
+    const nomeFile = `${getBaseNomeFile()}.json`;
+    const blob = new Blob([jsonString], { type: 'application/json' });
+    const fileObj = new File([blob], nomeFile, { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    await scaricaOCondividiFile(fileObj, url);
+    document.getElementById('saveStatus').textContent = `✅ Salvato: ${nomeFile} (caricalo su Dashboard senza AI)`;
+}
+
+async function salvaAudioSulTelefono() {
+    if (!recordedBlob) return;
+    const nomeFile = `${getBaseNomeFile()}.webm`;
+    const fileObj = new File([recordedBlob], nomeFile, { type: recordedBlob.type || 'audio/webm' });
+
+    await scaricaOCondividiFile(fileObj, recordedAudioUrl);
+    document.getElementById('saveStatus').textContent = `✅ Salvato audio: ${nomeFile}`;
+}
+</script>
+
+</body>
+</html>
