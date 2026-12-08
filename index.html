@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 2.0</title>
+    <title>Pipeline Vocale Axitea 2.1</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -109,8 +109,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 2.0</h1>
-        <span class="badge-offline">REL 2.0</span>
+        <h1>🎙️ Pipeline Vocale Axitea 2.1</h1>
+        <span class="badge-offline">REL 2.1</span>
     </header>
 
     <div class="container">
@@ -229,7 +229,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 2.0</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 2.1</footer>
 
 <script>
 const DOMANDE = [
@@ -262,19 +262,14 @@ let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
 let ultimoTestoProvvisorio = "";
 
-let activeRec = null;
-let micHardwareStream = null;
-let ultimoErroreMic = "";
+let commandRecognition = null;
 let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
 
 window.currentUtterance = null;
 let turnoParacaduteTimer = null;
 let sequenzaTimer = null;
-let riavvioMicTimer = null;
 let sessioneDomandaToken = 0;
-
-const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function aggiornaStatoMicUI(testo, attivo = false) {
     const el = document.getElementById('micHwStatusText');
@@ -438,58 +433,30 @@ function costruisciPayloadStrutturato() {
     return out;
 }
 
-function distruggiIstanzaMic() {
-    if (riavvioMicTimer) {
-        clearTimeout(riavvioMicTimer);
-        riavvioMicTimer = null;
-    }
-    if (activeRec) {
-        try {
-            activeRec.onstart = null;
-            activeRec.onresult = null;
-            activeRec.onerror = null;
-            activeRec.onend = null;
-            activeRec.abort();
-        } catch (e) {}
-        activeRec = null;
-    }
-}
-
-function rilasciaStreamHardware() {
-    if (micHardwareStream) {
-        try {
-            micHardwareStream.getTracks().forEach(t => t.stop());
-        } catch (e) {}
-        micHardwareStream = null;
-    }
-}
-
-function avviaNuovaSessioneMic(tokenRichiesto) {
+// ARCHITETTURA SINGLE-STREAM CONTINUOUS (come nelle release iniziali che funzionavano, senza stop/start o getUserMedia concorrenti)
+function initSingleStreamRecognition() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
         aggiornaStatoMicUI("⚠️ Browser senza dettatura web (usa campo testo)", false);
         return;
     }
 
-    if (faseCorrente === 'IDLE' || assistenteStaParlando) return;
-    if (tokenRichiesto !== undefined && tokenRichiesto !== sessioneDomandaToken) return;
+    if (commandRecognition) return;
 
-    distruggiIstanzaMic();
-    ultimoErroreMic = "";
+    commandRecognition = new SpeechRec();
+    commandRecognition.lang = 'it-IT';
+    commandRecognition.continuous = true;
+    commandRecognition.interimResults = true;
+    commandRecognition.maxAlternatives = 1;
 
-    const rec = new SpeechRec();
-    rec.lang = 'it-IT';
-    // Su Desktop/Android continuous=true evita la chiusura immediata; su iOS continuous=false è obbligatorio
-    rec.continuous = !isIOS;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-
-    rec.onstart = () => {
-        if (assistenteStaParlando || faseCorrente === 'IDLE') return;
-        aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
+    commandRecognition.onstart = () => {
+        if (!assistenteStaParlando && faseCorrente !== 'IDLE') {
+            aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
+        }
     };
 
-    rec.onresult = (event) => {
+    commandRecognition.onresult = (event) => {
+        // Ignora l'audio mentre parla la sintesi vocale (evita auto-ascolto), ma NON chiude il canale hardware
         if (assistenteStaParlando || faseCorrente === 'IDLE') return;
 
         let provvisorio = "";
@@ -557,58 +524,44 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
         }
     };
 
-    rec.onerror = (event) => {
-        ultimoErroreMic = event.error || "errore";
+    commandRecognition.onerror = (event) => {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
             aggiornaStatoMicUI("❌ Permesso microfono negato dal browser", false);
         } else if (event.error === 'network') {
             aggiornaStatoMicUI("❌ Errore rete motore vocale (usa campo testo)", false);
-        } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
-            aggiornaStatoMicUI("⚠️ Mic: " + event.error + " — Tocca per riprovare", false);
         }
     };
 
-    rec.onend = () => {
-        activeRec = null;
-        if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
-            if (ultimoErroreMic && ultimoErroreMic !== 'no-speech' && ultimoErroreMic !== 'aborted') {
-                aggiornaStatoMicUI("⚠️ Mic fermo (" + ultimoErroreMic + ") — Tocca qui", false);
-                return;
-            }
-            const tok = sessioneDomandaToken;
-            riavvioMicTimer = setTimeout(() => {
-                if (faseCorrente !== 'IDLE' && !assistenteStaParlando && tok === sessioneDomandaToken) {
-                    avviaNuovaSessioneMic(tok);
+    commandRecognition.onend = () => {
+        // Riavvia automaticamente il flusso continuo finché l'intervista è aperta
+        if (faseCorrente !== 'IDLE') {
+            setTimeout(() => {
+                if (faseCorrente !== 'IDLE' && commandRecognition) {
+                    try { commandRecognition.start(); } catch (e) {}
                 }
-            }, 350);
+            }, 250);
         }
     };
 
-    activeRec = rec;
     try {
-        rec.start();
-    } catch (e) {
-        aggiornaStatoMicUI("🎤 TOCCA QUI PER ATTIVARE IL MICROFONO", false);
-    }
+        commandRecognition.start();
+    } catch (e) {}
 }
 
-async function attivaMicSuGestoUtente() {
+function attivaMicSuGestoUtente() {
     pulisciTimerECodaVocale();
     assistenteStaParlando = false;
-    if (!micHardwareStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-            micHardwareStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch (err) {
-            aggiornaStatoMicUI("❌ Accesso microfono negato: " + err.name, false);
-            return;
-        }
-    }
     const badge = document.getElementById('statusBadge');
     if (badge) {
         badge.className = 'status-badge status-listening';
         badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
     }
-    avviaNuovaSessioneMic(sessioneDomandaToken);
+    aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
+    if (!commandRecognition) {
+        initSingleStreamRecognition();
+    } else {
+        try { commandRecognition.start(); } catch (e) {}
+    }
 }
 
 function pulisciTimerECodaVocale() {
@@ -630,8 +583,13 @@ function fermaAscoltoDefinitivo() {
     faseCorrente = 'IDLE';
     assistenteStaParlando = false;
     pulisciTimerECodaVocale();
-    distruggiIstanzaMic();
-    rilasciaStreamHardware();
+    if (commandRecognition) {
+        try {
+            commandRecognition.onend = null;
+            commandRecognition.abort();
+        } catch (e) {}
+        commandRecognition = null;
+    }
 }
 
 function mostraComandoRilevato(msg) {
@@ -642,31 +600,24 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-async function iniziaIntervista() {
+function iniziaIntervista() {
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
     ultimoTestoProvvisorio = "";
 
-    // Richiede subito l'autorizzazione hardware del microfono dentro il clic utente
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-            micHardwareStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } catch (err) {
-            aggiornaStatoMicUI("❌ Permesso microfono negato (" + err.name + ")", false);
-        }
-    }
-
     faseCorrente = 'INTERVIEW';
     document.getElementById('startControls').style.display = 'none';
     document.getElementById('recordingControls').style.display = 'block';
+
+    // Avvia subito l'unico flusso SpeechRecognition dentro il clic utente (senza getUserMedia concorrente)
+    initSingleStreamRecognition();
     mostraELeggiDomanda();
 }
 
 function chiediComeRinominareFile() {
     pulisciTimerECodaVocale();
-    distruggiIstanzaMic();
     const tokenCorrente = sessioneDomandaToken;
 
     document.getElementById('interviewCard').style.display = 'none';
@@ -693,8 +644,7 @@ function chiediComeRinominareFile() {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-            avviaNuovaSessioneMic(tokenCorrente);
-        }, 700);
+        }, 300);
     };
 
     sequenzaTimer = setTimeout(() => {
@@ -712,12 +662,11 @@ function chiediComeRinominareFile() {
         } else {
             avviaAscoltoNome();
         }
-    }, 400);
+    }, 200);
 }
 
 function confermaNomeFile() {
     pulisciTimerECodaVocale();
-    distruggiIstanzaMic();
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
@@ -746,7 +695,6 @@ function mostraELeggiDomanda() {
     }
 
     pulisciTimerECodaVocale();
-    distruggiIstanzaMic();
     const tokenCorrente = sessioneDomandaToken;
 
     const perc = Math.round(((indice + 1) / DOMANDE.length) * 100);
@@ -781,9 +729,8 @@ function mostraELeggiDomanda() {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-            aggiornaStatoMicUI("⏳ Avvio microfono...", false);
-            avviaNuovaSessioneMic(tokenCorrente);
-        }, 700);
+            aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
+        }, 300);
     };
 
     sequenzaTimer = setTimeout(() => {
@@ -808,7 +755,7 @@ function mostraELeggiDomanda() {
         } else {
             avviaTurnoUtente();
         }
-    }, 400);
+    }, 200);
 }
 
 function prossimaDomanda() {
@@ -830,7 +777,6 @@ function ripetiDomanda() {
 function terminaIntervista() {
     salvaRispostaCorrente();
     pulisciTimerECodaVocale();
-    distruggiIstanzaMic();
     assistenteStaParlando = false;
     chiediComeRinominareFile();
 }
