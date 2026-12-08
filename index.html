@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 1.8</title>
+    <title>Pipeline Vocale Axitea 1.9</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -109,8 +109,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 1.8</h1>
-        <span class="badge-offline">REL 1.8</span>
+        <h1>🎙️ Pipeline Vocale Axitea 1.9</h1>
+        <span class="badge-offline">REL 1.9</span>
     </header>
 
     <div class="container">
@@ -133,12 +133,11 @@
                 </button>
                 <div id="testAudioFeedback" style="font-size: 0.82rem; color: #2ecc71; margin: 6px 0; font-weight: 600;"></div>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 6px;">
-                    Verifica che il volume multimediale sia attivo (su iPhone controlla che il tasto laterale non sia su silenzioso).
+                    Con AirPods o auricolari Bluetooth, attendi che il riquadro microfono diventi verde prima di parlare.
                 </p>
             </div>
 
             <div id="recordingControls" style="display: none;">
-                <!-- Pulsante grande che funge sia da indicatore reale sia da sblocco diretto con tocco utente -->
                 <button type="button" id="bigMicTriggerBtn" class="btn-mic-big mic-off" onclick="attivaMicSuGestoUtente()">
                     <span id="micHwStatusText">⏳ Attendi fine lettura domanda...</span>
                 </button>
@@ -147,7 +146,7 @@
                     <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
                 </div>
 
-                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Scrivi o usa il microfono tastiera iOS..." oninput="aggiornaDaInputManuale(this.value)">
+                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Scrivi o usa il microfono tastiera..." oninput="aggiornaDaInputManuale(this.value)">
 
                 <div class="voice-hint" style="margin-top: 10px;">
                     🗣️ Comandi vocali: pronuncia <strong>"Successivo"</strong>, <strong>"Salta"</strong>, <strong>"Precedente"</strong> o <strong>"Termina"</strong>.
@@ -230,7 +229,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 1.8</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 1.9</footer>
 
 <script>
 const DOMANDE = [
@@ -314,7 +313,7 @@ function testAudioGenerale() {
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
     let pulito = testo
-        .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)/gi, "")
+        .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)\b/gi, "")
         .trim();
     return pulito.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\-àèéìòùÀÈÉÌÒÙ]/g, "");
 }
@@ -323,7 +322,7 @@ function getBaseNomeFile() {
     const inputSuffix = document.getElementById('customFileSuffix');
     let suffisso = inputSuffix ? sanitizzaNomeFile(inputSuffix.value) : sanitizzaNomeFile(nomePronunciatoFile);
     if (!suffisso) {
-        suffisso = new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+        suffisso = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     }
     return `PuzzlePipeline_${suffisso}`;
 }
@@ -345,7 +344,7 @@ function salvaRispostaCorrente() {
     let combinato = rispostaCorrenteBuffer.trim();
     if (!combinato && ultimoTestoProvvisorio.trim()) {
         combinato = ultimoTestoProvvisorio
-            .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
+            .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
             .trim();
     }
 
@@ -400,7 +399,7 @@ function costruisciPayloadStrutturato() {
     };
 
     if (risposteRaccolte.Confidenza) {
-        const mConf = risposteRaccolte.Confidenza.match(/(10|30|50|70|100)/);
+        const mConf = risposteRaccolte.Confidenza.match(/\b(10|30|50|70|100)\b/);
         if (mConf) out.Confidenza = mConf[1];
     }
 
@@ -452,7 +451,6 @@ function distruggiIstanzaMic() {
     }
 }
 
-// Crea ogni volta una nuova istanza SpeechRecognition pulita (evita il blocco WebKit su iOS)
 function avviaNuovaSessioneMic(tokenRichiesto) {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -496,7 +494,7 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
 
             if (faseCorrente === 'INTERVIEW') {
                 const senzaComandi = testoOriginale
-                    .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
+                    .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
                     .trim();
 
                 if (senzaComandi) {
@@ -505,15 +503,15 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
                     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
                 }
 
-                if (/successiv[oa]|avanti|salta/.test(testo)) {
+                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
                     mostraComandoRilevato('⏭️ Comando: "Successivo"');
                     prossimaDomanda();
                     return;
-                } else if (/precedente|indietro/.test(testo)) {
+                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
                     mostraComandoRilevato('⏮️ Comando: "Precedente"');
                     domandaPrecedente();
                     return;
-                } else if (/termina|fine intervista/.test(testo)) {
+                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
                     mostraComandoRilevato('✅ Comando: "Termina"');
                     terminaIntervista();
                     return;
@@ -547,7 +545,7 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
 
     rec.onerror = (event) => {
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-            aggiornaStatoMicUI("❌ Microfono bloccato (Impostazioni Safari)", false);
+            aggiornaStatoMicUI("❌ Microfono bloccato (Impostazioni Browser)", false);
         } else if (event.error !== 'aborted') {
             aggiornaStatoMicUI("🎤 TOCCA QUI PER PARLARE (" + event.error + ")", false);
         }
@@ -562,7 +560,7 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
                 if (faseCorrente !== 'IDLE' && !assistenteStaParlando && tok === sessioneDomandaToken) {
                     avviaNuovaSessioneMic(tok);
                 }
-            }, 350);
+            }, 400);
         }
     };
 
@@ -574,14 +572,13 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
     }
 }
 
-// Chiamato direttamente dal tap dell'utente sul pulsante grande verde/arancione
 function attivaMicSuGestoUtente() {
     pulisciTimerECodaVocale();
     assistenteStaParlando = false;
     const badge = document.getElementById('statusBadge');
     if (badge) {
         badge.className = 'status-badge status-listening';
-        badge.textContent = '● RISPONDI ORA (POI DI' "SUCCESSIVO")';
+        badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
     }
     avviaNuovaSessioneMic(sessioneDomandaToken);
 }
@@ -637,7 +634,7 @@ function chiediComeRinominareFile() {
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
-    const proposta = nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+    const proposta = nomePronunciatoFile || new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     document.getElementById('askFileSuffixInput').value = proposta;
 
     faseCorrente = 'ASK_FILENAME';
@@ -659,7 +656,7 @@ function chiediComeRinominareFile() {
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
             avviaNuovaSessioneMic(tokenCorrente);
-        }, 550);
+        }, 900);
     };
 
     sequenzaTimer = setTimeout(() => {
@@ -686,7 +683,7 @@ function confermaNomeFile() {
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
-    const suffissoFinale = sanitizzaNomeFile(valInput) || nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+    const suffissoFinale = sanitizzaNomeFile(valInput) || nomePronunciatoFile || new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     nomePronunciatoFile = suffissoFinale;
 
     document.getElementById('askFilenameCard').style.display = 'none';
@@ -741,15 +738,15 @@ function mostraELeggiDomanda() {
         turnoAttivato = true;
         if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
 
-        // Attende 600ms affinché iOS liberi completamente la sessione audio TTS prima di aprire il microfono
+        // 900ms di margine per consentire anche ad AirPods/Bluetooth di commutare profilo audio
         setTimeout(() => {
             if (tokenCorrente !== sessioneDomandaToken) return;
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI' "SUCCESSIVO")';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
             aggiornaStatoMicUI("🎤 TOCCA QUI SE NON PARTE IN AUTOMATICO", false);
             avviaNuovaSessioneMic(tokenCorrente);
-        }, 600);
+        }, 900);
     };
 
     sequenzaTimer = setTimeout(() => {
