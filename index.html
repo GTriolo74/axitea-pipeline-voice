@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 1.6</title>
+    <title>Pipeline Vocale Axitea 1.7</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -112,8 +112,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 1.6</h1>
-        <span class="badge-offline">REL 1.6</span>
+        <h1>🎙️ Pipeline Vocale Axitea 1.7</h1>
+        <span class="badge-offline">REL 1.7</span>
     </header>
 
     <div class="container">
@@ -233,7 +233,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 1.6</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 1.7</footer>
 
 <script>
 const DOMANDE = [
@@ -380,7 +380,7 @@ function testAudioGenerale() {
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
     let pulito = testo
-        .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)/gi, "")
+        .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)\b/gi, "")
         .trim();
     return pulito.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\-àèéìòùÀÈÉÌÒÙ]/g, "");
 }
@@ -411,7 +411,7 @@ function salvaRispostaCorrente() {
     let combinato = rispostaCorrenteBuffer.trim();
     if (!combinato && ultimoTestoProvvisorio.trim()) {
         combinato = ultimoTestoProvvisorio
-            .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
+            .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
             .trim();
     }
 
@@ -466,7 +466,7 @@ function costruisciPayloadStrutturato() {
     };
 
     if (risposteRaccolte.Confidenza) {
-        const mConf = risposteRaccolte.Confidenza.match(/(10|30|50|70|100)/);
+        const mConf = risposteRaccolte.Confidenza.match(/\b(10|30|50|70|100)\b/);
         if (mConf) out.Confidenza = mConf[1];
     }
 
@@ -501,7 +501,6 @@ function costruisciPayloadStrutturato() {
     return out;
 }
 
-// Inizializza l'istanza persistente di SpeechRecognition
 function initPersistentRecognition() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -525,7 +524,6 @@ function initPersistentRecognition() {
     };
 
     rec.onresult = (event) => {
-        // Ignora completamente ciò che viene captato mentre l'assistente sta leggendo la domanda
         if (assistenteStaParlando) return;
 
         let provvisorio = "";
@@ -544,7 +542,7 @@ function initPersistentRecognition() {
 
             if (faseCorrente === 'INTERVIEW') {
                 const senzaComandi = testoOriginale
-                    .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
+                    .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
                     .trim();
 
                 if (senzaComandi) {
@@ -553,15 +551,15 @@ function initPersistentRecognition() {
                     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
                 }
 
-                if (/successiv[oa]|avanti|salta/.test(testo)) {
+                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
                     mostraComandoRilevato('⏭️ Comando: "Successivo"');
                     prossimaDomanda();
                     return;
-                } else if (/precedente|indietro/.test(testo)) {
+                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
                     mostraComandoRilevato('⏮️ Comando: "Precedente"');
                     domandaPrecedente();
                     return;
-                } else if (/termina|fine intervista/.test(testo)) {
+                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
                     mostraComandoRilevato('✅ Comando: "Termina"');
                     terminaIntervista();
                     return;
@@ -693,7 +691,6 @@ function iniziaIntervista() {
     rispostaCorrenteBuffer = "";
     ultimoTestoProvvisorio = "";
 
-    // Sblocca il player WAV nel tocco sincrono dell'utente
     try {
         bipPlayer.volume = 0.01;
         bipPlayer.play().then(() => {
@@ -703,7 +700,6 @@ function iniziaIntervista() {
         }).catch(() => { bipPlayer.volume = 1.0; });
     } catch (e) {}
 
-    // Inizializza l'istanza SpeechRecognition direttamente dentro il gesto utente (senza abortirla!)
     initPersistentRecognition();
 
     faseCorrente = 'INTERVIEW';
@@ -827,7 +823,7 @@ function mostraELeggiDomanda() {
             if (tokenCorrente !== sessioneDomandaToken) return;
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI' "SUCCESSIVO")';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
             avviaRecognitionSicuro();
         });
     };
