@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea v1.4.1</title>
+    <title>Pipeline Vocale Axitea v1.4.2</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -121,8 +121,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea v1.4.1</h1>
-        <span class="badge-offline">REL 1.4.1</span>
+        <h1>🎙️ Pipeline Vocale Axitea v1.4.2</h1>
+        <span class="badge-offline">REL 1.4.2</span>
     </header>
 
     <div class="container">
@@ -153,7 +153,7 @@
             </div>
 
             <div id="recordingControls" style="display: none;">
-                <div id="micHwBar" class="mic-hw-bar">⏳ Inizializzazione microfono...</div>
+                <div id="micHwBar" class="mic-hw-bar">⏳ In attesa fine lettura domanda...</div>
 
                 <div id="liveTranscriptBox" class="live-transcript-box">
                     <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
@@ -244,10 +244,10 @@
 
     </div>
 
-    <footer>index.html &bull; Release 1.4.1 (figlia di intervista_mobile 1.4)</footer>
+    <footer>index.html &bull; Release 1.4.2 (sequenza alternata iOS)</footer>
 
 <script>
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.4.2";
 
 const DOMANDE = [
     {"campo": "codiceCliente", "domanda": "Domanda 1: Qual è il codice cliente, se già censito?"},
@@ -285,12 +285,14 @@ let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
 let ultimoTestoProvvisorio = "";
 
-let commandRecognition = null;
+let activeRec = null;
 let faseCorrente = 'IDLE'; // 'INTERVIEW' | 'ASK_FILENAME' | 'POST_AUDIO' | 'IDLE'
 let assistenteStaParlando = false;
 let comandoInEsecuzione = false;
-let ultimoResultIndexProcessato = -1;
 let testRec = null;
+let turnoTimer = null;
+let riavvioMicTimer = null;
+window.currentUtterance = null;
 
 function setMicHwBar(msg, color = "#2ecc71") {
     const el = document.getElementById('micHwBar');
@@ -308,6 +310,23 @@ function getVoceItaliana() {
 
 if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = () => { getVoceItaliana(); };
+}
+
+function fermaRecPulito() {
+    if (riavvioMicTimer) {
+        clearTimeout(riavvioMicTimer);
+        riavvioMicTimer = null;
+    }
+    if (activeRec) {
+        try {
+            activeRec.onstart = null;
+            activeRec.onresult = null;
+            activeRec.onerror = null;
+            activeRec.onend = null;
+            activeRec.abort();
+        } catch (e) {}
+        activeRec = null;
+    }
 }
 
 // Test completo sincrono di altoparlante (voce) + microfono (trascrizione vocale)
@@ -350,13 +369,13 @@ function testAltoparlanteEMicrofono() {
 
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance("Test altoparlante attivo. Pronuncia una parola dopo il segnale.");
-        utter.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance("Test altoparlante attivo. Pronuncia una parola dopo il segnale.");
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) utter.voice = voce;
-        utter.onend = () => { setTimeout(avviaTestMic, 250); };
-        utter.onerror = () => { setTimeout(avviaTestMic, 250); };
-        window.speechSynthesis.speak(utter);
+        if (voce) window.currentUtterance.voice = voce;
+        window.currentUtterance.onend = () => { setTimeout(avviaTestMic, 250); };
+        window.currentUtterance.onerror = () => { setTimeout(avviaTestMic, 250); };
+        window.speechSynthesis.speak(window.currentUtterance);
     } else {
         avviaTestMic();
     }
@@ -662,10 +681,9 @@ function aggiornaAnteprimaVisiva(testoTotale) {
     document.getElementById('manualFieldOverride').value = testoTotale;
 }
 
-function eseguiComandoVocale(tipoComando, testoSenzaComandi, resultIdx) {
+function eseguiComandoVocale(tipoComando, testoSenzaComandi) {
     if (comandoInEsecuzione) return;
     comandoInEsecuzione = true;
-    ultimoResultIndexProcessato = resultIdx;
     setTimeout(() => { comandoInEsecuzione = false; }, 750);
 
     if (testoSenzaComandi) {
@@ -688,29 +706,34 @@ function eseguiComandoVocale(tipoComando, testoSenzaComandi, resultIdx) {
     }
 }
 
-function initCommandRecognition() {
+// Identica logica del test iniziale che funziona su iPhone: continuous=false + riavvio pulito dopo ogni frase
+function avviaAscoltoTurno() {
+    if (faseCorrente === 'IDLE' || assistenteStaParlando) return;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
         setMicHwBar("⚠️ Browser senza SpeechRecognition (usa il campo testo)", "#e67e22");
         return;
     }
 
-    commandRecognition = new SpeechRec();
-    commandRecognition.lang = 'it-IT';
-    commandRecognition.continuous = true;
-    commandRecognition.interimResults = true;
+    fermaRecPulito();
 
-    commandRecognition.onstart = () => {
-        setMicHwBar("🎤 Microfono ATTIVO", "#2ecc71");
+    const rec = new SpeechRec();
+    rec.lang = 'it-IT';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+        if (!assistenteStaParlando && faseCorrente !== 'IDLE') {
+            setMicHwBar("🎤 Microfono ATTIVO — Parla ora", "#2ecc71");
+        }
     };
 
-    commandRecognition.onresult = (event) => {
-        if (assistenteStaParlando) return;
+    rec.onresult = (event) => {
+        if (assistenteStaParlando || faseCorrente === 'IDLE') return;
 
         let testoProvvisorio = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
-            if (i <= ultimoResultIndexProcessato) continue;
-
             const testoOriginale = event.results[i][0].transcript.trim();
             const testo = testoOriginale.toLowerCase();
             if (!testo) continue;
@@ -719,13 +742,13 @@ function initCommandRecognition() {
                 const senzaComandi = pulisciComandiDalTesto(testoOriginale);
 
                 if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
-                    eseguiComandoVocale('NEXT', senzaComandi, i);
+                    eseguiComandoVocale('NEXT', senzaComandi);
                     return;
                 } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
-                    eseguiComandoVocale('PREV', senzaComandi, i);
+                    eseguiComandoVocale('PREV', senzaComandi);
                     return;
                 } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
-                    eseguiComandoVocale('END', senzaComandi, i);
+                    eseguiComandoVocale('END', senzaComandi);
                     return;
                 }
             }
@@ -736,7 +759,6 @@ function initCommandRecognition() {
                 continue;
             }
 
-            ultimoResultIndexProcessato = i;
             ultimoTestoProvvisorio = "";
 
             if (faseCorrente === 'INTERVIEW') {
@@ -748,17 +770,20 @@ function initCommandRecognition() {
             } else if (faseCorrente === 'ASK_FILENAME') {
                 if (/^(salta|conferma|va bene|ok|lascia così|così)$/i.test(testo)) {
                     confermaNomeFile();
+                    return;
                 } else {
                     const nuovoSuffisso = sanitizzaNomeFile(testoOriginale);
                     if (nuovoSuffisso.length > 0) {
                         nomePronunciatoFile = nuovoSuffisso;
                         document.getElementById('askFileSuffixInput').value = nuovoSuffisso;
                         confermaNomeFile();
+                        return;
                     }
                 }
             } else if (faseCorrente === 'POST_AUDIO') {
                 if (testo.includes('salva')) {
                     salvaDatiJsonSulTelefono();
+                    return;
                 }
             }
         }
@@ -769,32 +794,27 @@ function initCommandRecognition() {
         }
     };
 
-    commandRecognition.onerror = (e) => {
+    rec.onerror = (e) => {
         if (e.error !== 'no-speech' && e.error !== 'aborted') {
             setMicHwBar("⚠️ Mic: " + e.error, "#e74c3c");
         }
     };
 
-    commandRecognition.onend = () => {
-        ultimoResultIndexProcessato = -1;
-        if (faseCorrente !== 'IDLE' && commandRecognition) {
-            try { commandRecognition.start(); } catch (e) {}
+    rec.onend = () => {
+        activeRec = null;
+        if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
+            riavvioMicTimer = setTimeout(() => {
+                if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
+                    avviaAscoltoTurno();
+                }
+            }, 220);
         }
     };
-}
 
-function avviaAscoltoComandi() {
-    if (!commandRecognition) initCommandRecognition();
-    if (commandRecognition) {
-        try { commandRecognition.start(); } catch (e) {}
-    }
-}
-
-function fermaAscoltoComandi() {
-    faseCorrente = 'IDLE';
-    if (commandRecognition) {
-        try { commandRecognition.stop(); } catch (e) {}
-    }
+    activeRec = rec;
+    try {
+        rec.start();
+    } catch (e) {}
 }
 
 function mostraComandoRilevato(msg) {
@@ -805,12 +825,13 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-// Avvio sincrono diretto nel gesto utente (evita il blocco iOS sulla Domanda 1)
+// Avvia PRIMA la lettura della Domanda 1 dentro il clic utente (esattamente come il test iniziale)
 function iniziaIntervista() {
     if (testRec) {
         try { testRec.abort(); } catch (e) {}
         testRec = null;
     }
+    fermaRecPulito();
 
     audioChunks = [];
     audioBlobFinale = null;
@@ -820,17 +841,17 @@ function iniziaIntervista() {
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
     ultimoTestoProvvisorio = "";
-    ultimoResultIndexProcessato = -1;
 
     const registraAncheAudio = document.getElementById('chkRegistraAudio').checked;
 
     faseCorrente = 'INTERVIEW';
-    avviaAscoltoComandi();
-
     document.getElementById('startControls').style.display = 'none';
     document.getElementById('recordingControls').style.display = 'block';
+
+    // 1. Legge subito la Domanda 1 nel contesto sincrono del tap (come nel test iniziale)
     mostraELeggiDomanda();
 
+    // 2. Avvia MediaRecorder solo se richiesto esplicitamente
     if (registraAncheAudio && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined') {
         navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
             let options = {};
@@ -864,6 +885,9 @@ function iniziaIntervista() {
 }
 
 function chiediComeRinominareFile() {
+    fermaRecPulito();
+    if (turnoTimer) clearTimeout(turnoTimer);
+
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
@@ -877,29 +901,29 @@ function chiediComeRinominareFile() {
     badge.className = 'status-badge status-speaking';
     badge.textContent = 'ASSISTENTE IN VOCE...';
 
+    const attivaAscoltoNome = () => {
+        assistenteStaParlando = false;
+        badge.className = 'status-badge status-listening';
+        badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
+        setTimeout(() => avviaAscoltoTurno(), 250);
+    };
+
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
-        utter.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) utter.voice = voce;
-        utter.onend = () => {
-            assistenteStaParlando = false;
-            badge.className = 'status-badge status-listening';
-            badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-        };
-        utter.onerror = () => {
-            assistenteStaParlando = false;
-            badge.className = 'status-badge status-listening';
-            badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-        };
-        window.speechSynthesis.speak(utter);
+        if (voce) window.currentUtterance.voice = voce;
+        window.currentUtterance.onend = attivaAscoltoNome;
+        window.currentUtterance.onerror = attivaAscoltoNome;
+        window.speechSynthesis.speak(window.currentUtterance);
     } else {
-        assistenteStaParlando = false;
+        attivaAscoltoNome();
     }
 }
 
 function confermaNomeFile() {
+    fermaRecPulito();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     assistenteStaParlando = false;
 
@@ -930,6 +954,7 @@ function confermaNomeFile() {
 
     aggiornaNomeDownload();
     faseCorrente = 'POST_AUDIO';
+    setTimeout(() => avviaAscoltoTurno(), 250);
 }
 
 function mostraELeggiDomanda() {
@@ -937,6 +962,10 @@ function mostraELeggiDomanda() {
         terminaIntervista();
         return;
     }
+
+    // 1. Ferma subito il microfono prima di far parlare l'altoparlante (come nel test iniziale)
+    fermaRecPulito();
+    if (turnoTimer) clearTimeout(turnoTimer);
 
     const perc = Math.round(((indice + 1) / DOMANDE.length) * 100);
     document.getElementById('progressFill').style.width = perc + '%';
@@ -955,26 +984,40 @@ function mostraELeggiDomanda() {
     const badge = document.getElementById('statusBadge');
     badge.className = 'status-badge status-speaking';
     badge.textContent = `DOMANDA ${indice + 1} DI ${DOMANDE.length} — ASCOLTA...`;
+    setMicHwBar("🔇 Lettura domanda in corso...", "#95a5a6");
+
+    assistenteStaParlando = true;
+
+    let turnoAttivato = false;
+    const fineLetturaDomanda = () => {
+        if (turnoAttivato) return;
+        turnoAttivato = true;
+        if (turnoTimer) clearTimeout(turnoTimer);
+
+        // 2. Dopo 250ms dalla fine della voce, apre il microfono (identico al test iniziale)
+        setTimeout(() => {
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+            avviaAscoltoTurno();
+        }, 250);
+    };
 
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        assistenteStaParlando = true;
-        const utter = new SpeechSynthesisUtterance(testo);
-        utter.lang = 'it-IT';
+        window.currentUtterance = new SpeechSynthesisUtterance(testo);
+        window.currentUtterance.lang = 'it-IT';
         const voce = getVoceItaliana();
-        if (voce) utter.voice = voce;
+        if (voce) window.currentUtterance.voice = voce;
 
-        utter.onend = () => {
-            assistenteStaParlando = false;
-            badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-        };
-        utter.onerror = () => {
-            assistenteStaParlando = false;
-            badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-        };
-        window.speechSynthesis.speak(utter);
+        // Paracadute di sicurezza se onend non scatta
+        turnoTimer = setTimeout(fineLetturaDomanda, 10000);
+        window.currentUtterance.onend = fineLetturaDomanda;
+        window.currentUtterance.onerror = fineLetturaDomanda;
+
+        window.speechSynthesis.speak(window.currentUtterance);
+    } else {
+        fineLetturaDomanda();
     }
 }
 
@@ -996,6 +1039,7 @@ function ripetiDomanda() {
 
 function terminaIntervista() {
     salvaRispostaCorrente();
+    fermaRecPulito();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     assistenteStaParlando = false;
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
@@ -1006,7 +1050,8 @@ function terminaIntervista() {
 
 function annullaIntervista() {
     annullato = true;
-    fermaAscoltoComandi();
+    faseCorrente = 'IDLE';
+    fermaRecPulito();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
