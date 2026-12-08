@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 1.5</title>
+    <title>Pipeline Vocale Axitea 1.6</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -37,24 +37,40 @@
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
         .question-text { font-size: 1.25rem; font-weight: 600; line-height: 1.4; min-height: 75px; display: flex; align-items: center; justify-content: center; color: #ffffff; margin: 8px 0; }
         .mic-hw-status {
-            font-size: 0.76rem;
+            font-size: 0.78rem;
             font-weight: 700;
-            margin-bottom: 6px;
-            padding: 4px 8px;
-            border-radius: 6px;
+            margin-bottom: 8px;
+            padding: 6px 10px;
+            border-radius: 8px;
             background: #1a252f;
             color: #95a5a6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .btn-mini-mic {
+            background: #e67e22;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
         }
         .live-transcript-box {
             background: #1a252f;
             border: 1px dashed #3498db;
             border-radius: 8px;
             padding: 10px;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             color: #2ecc71;
-            min-height: 46px;
+            min-height: 48px;
             margin-bottom: 10px;
             text-align: left;
+            word-break: break-word;
         }
         .voice-hint { background: #1a252f; border-radius: 8px; padding: 8px 12px; font-size: 0.78rem; color: #95a5a6; margin-bottom: 14px; line-height: 1.4; }
         .voice-hint strong { color: #3498db; }
@@ -78,12 +94,12 @@
         .manual-edit-input {
             width: 100%;
             margin-top: 4px;
-            padding: 8px 10px;
-            border-radius: 6px;
+            padding: 10px 12px;
+            border-radius: 8px;
             border: 1px solid #46627f;
             background: #1a252f;
             color: #fff;
-            font-size: 0.88rem;
+            font-size: 0.92rem;
         }
         footer {
             text-align: center;
@@ -96,8 +112,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 1.5</h1>
-        <span class="badge-offline">REL 1.5</span>
+        <h1>🎙️ Pipeline Vocale Axitea 1.6</h1>
+        <span class="badge-offline">REL 1.6</span>
     </header>
 
     <div class="container">
@@ -125,13 +141,16 @@
             </div>
 
             <div id="recordingControls" style="display: none;">
-                <div id="micHwStatus" class="mic-hw-status">⏳ Inizializzazione microfono...</div>
+                <div class="mic-hw-status">
+                    <span id="micHwStatusText">⏳ Inizializzazione microfono...</span>
+                    <button type="button" class="btn-mini-mic" onclick="forzaRiavvioMicManuale()">🎤 Riattiva Mic</button>
+                </div>
 
                 <div id="liveTranscriptBox" class="live-transcript-box">
                     <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
                 </div>
 
-                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Oppure scrivi/correggi qui la risposta..." oninput="aggiornaDaInputManuale(this.value)">
+                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Scrivi o usa il microfono tastiera iOS..." oninput="aggiornaDaInputManuale(this.value)">
 
                 <div class="voice-hint" style="margin-top: 10px;">
                     🗣️ Comandi vocali: pronuncia <strong>"Successivo"</strong>, <strong>"Salta"</strong>, <strong>"Precedente"</strong> o <strong>"Termina"</strong>.
@@ -214,7 +233,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 1.5</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 1.6</footer>
 
 <script>
 const DOMANDE = [
@@ -250,7 +269,7 @@ let ultimoTestoProvvisorio = "";
 let commandRecognition = null;
 let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
-let riconoscimentoInCorso = false;
+let riconoscimentoAttivo = false;
 
 window.currentUtterance = null;
 let turnoParacaduteTimer = null;
@@ -258,7 +277,7 @@ let sequenzaTimer = null;
 let sessioneDomandaToken = 0;
 
 function aggiornaStatoMicUI(testo, colore = "#95a5a6") {
-    const el = document.getElementById('micHwStatus');
+    const el = document.getElementById('micHwStatusText');
     if (el) {
         el.textContent = testo;
         el.style.color = colore;
@@ -361,7 +380,7 @@ function testAudioGenerale() {
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
     let pulito = testo
-        .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)\b/gi, "")
+        .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista|rinomina\s+(?:il\s+)?(?:file\s+)?|chiama\s+(?:il\s+)?(?:file\s+)?)/gi, "")
         .trim();
     return pulito.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\-àèéìòùÀÈÉÌÒÙ]/g, "");
 }
@@ -389,11 +408,10 @@ function salvaRispostaCorrente() {
     if (!DOMANDE[indice]) return;
     const campo = DOMANDE[indice].campo;
 
-    // Se l'utente preme "Successivo" prima che iOS emetta isFinal, recupera anche il testo provvisorio
     let combinato = rispostaCorrenteBuffer.trim();
     if (!combinato && ultimoTestoProvvisorio.trim()) {
         combinato = ultimoTestoProvvisorio
-            .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
+            .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
             .trim();
     }
 
@@ -448,7 +466,7 @@ function costruisciPayloadStrutturato() {
     };
 
     if (risposteRaccolte.Confidenza) {
-        const mConf = risposteRaccolte.Confidenza.match(/\b(10|30|50|70|100)\b/);
+        const mConf = risposteRaccolte.Confidenza.match(/(10|30|50|70|100)/);
         if (mConf) out.Confidenza = mConf[1];
     }
 
@@ -483,28 +501,31 @@ function costruisciPayloadStrutturato() {
     return out;
 }
 
-// Crea un'istanza SpeechRecognition fresca ottimizzata per iOS (continuous = false + auto-restart)
-function creaEAvviaRecognition() {
+// Inizializza l'istanza persistente di SpeechRecognition
+function initPersistentRecognition() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
-        aggiornaStatoMicUI("⚠️ Riconoscimento vocale non supportato su questo browser (usa il campo testo).", "#e67e22");
-        return;
+        aggiornaStatoMicUI("⚠️ Browser senza dettatura web (usa campo testo).", "#e67e22");
+        return null;
     }
 
-    fermaAscoltoTemporaneo();
+    if (commandRecognition) return commandRecognition;
 
     const rec = new SpeechRec();
     rec.lang = 'it-IT';
-    rec.continuous = false; // Fondamentale su iOS Safari affinché emetta isFinal = true
+    rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
     rec.onstart = () => {
-        riconoscimentoInCorso = true;
-        aggiornaStatoMicUI("🎤 Microfono ATTIVO — Parla ora...", "#2ecc71");
+        riconoscimentoAttivo = true;
+        if (!assistenteStaParlando) {
+            aggiornaStatoMicUI("🎤 Microfono ATTIVO — Parla ora...", "#2ecc71");
+        }
     };
 
     rec.onresult = (event) => {
+        // Ignora completamente ciò che viene captato mentre l'assistente sta leggendo la domanda
         if (assistenteStaParlando) return;
 
         let provvisorio = "";
@@ -523,7 +544,7 @@ function creaEAvviaRecognition() {
 
             if (faseCorrente === 'INTERVIEW') {
                 const senzaComandi = testoOriginale
-                    .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
+                    .replace(/(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)/gi, "")
                     .trim();
 
                 if (senzaComandi) {
@@ -532,15 +553,15 @@ function creaEAvviaRecognition() {
                     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
                 }
 
-                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
+                if (/successiv[oa]|avanti|salta/.test(testo)) {
                     mostraComandoRilevato('⏭️ Comando: "Successivo"');
                     prossimaDomanda();
                     return;
-                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
+                } else if (/precedente|indietro/.test(testo)) {
                     mostraComandoRilevato('⏮️ Comando: "Precedente"');
                     domandaPrecedente();
                     return;
-                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
+                } else if (/termina|fine intervista/.test(testo)) {
                     mostraComandoRilevato('✅ Comando: "Termina"');
                     terminaIntervista();
                     return;
@@ -573,32 +594,51 @@ function creaEAvviaRecognition() {
     };
 
     rec.onerror = (event) => {
-        riconoscimentoInCorso = false;
+        riconoscimentoAttivo = false;
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-            aggiornaStatoMicUI("❌ Permesso microfono negato su iOS (Impostazioni -> Safari -> Microfono).", "#e74c3c");
-        } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
-            aggiornaStatoMicUI("⚠️ Mic: " + event.error, "#e67e22");
+            aggiornaStatoMicUI("❌ Microfono bloccato (Impostazioni -> Safari -> Microfono).", "#e74c3c");
+        } else if (event.error === 'no-speech') {
+            aggiornaStatoMicUI("🎤 In ascolto (nessuna voce rilevata)...", "#f1c40f");
+        } else if (event.error !== 'aborted') {
+            aggiornaStatoMicUI("⚠️ Mic: " + event.error + " (premi Riattiva Mic)", "#e67e22");
         }
     };
 
     rec.onend = () => {
-        riconoscimentoInCorso = false;
-        // Con continuous=false, dopo ogni frase riconosciuta riapre subito per ascoltare "Successivo" o altre parole
+        riconoscimentoAttivo = false;
         if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
             setTimeout(() => {
-                if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
-                    creaEAvviaRecognition();
+                if (faseCorrente !== 'IDLE' && !assistenteStaParlando && !riconoscimentoAttivo) {
+                    try { rec.start(); } catch (e) {}
                 }
-            }, 180);
+            }, 220);
         }
     };
 
     commandRecognition = rec;
-    try {
-        commandRecognition.start();
-    } catch (e) {
-        aggiornaStatoMicUI("⚠️ Avvio mic ritardato: " + e.message, "#e67e22");
+    return rec;
+}
+
+function avviaRecognitionSicuro() {
+    const rec = initPersistentRecognition();
+    if (!rec) return;
+    if (!riconoscimentoAttivo) {
+        try {
+            rec.start();
+        } catch (e) {
+            aggiornaStatoMicUI("⚠️ Premi 'Riattiva Mic' per parlare", "#e67e22");
+        }
     }
+}
+
+function forzaRiavvioMicManuale() {
+    assistenteStaParlando = false;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (commandRecognition) {
+        try { commandRecognition.abort(); } catch (e) {}
+        riconoscimentoAttivo = false;
+    }
+    setTimeout(() => avviaRecognitionSicuro(), 150);
 }
 
 function pulisciTimerECodaVocale() {
@@ -617,28 +657,25 @@ function pulisciTimerECodaVocale() {
 }
 
 function fermaAscoltoTemporaneo() {
-    riconoscimentoInCorso = false;
-    if (commandRecognition) {
+    if (commandRecognition && riconoscimentoAttivo) {
         try {
-            commandRecognition.onend = null;
-            commandRecognition.onerror = null;
-            commandRecognition.onresult = null;
-            commandRecognition.abort ? commandRecognition.abort() : commandRecognition.stop();
+            commandRecognition.stop();
         } catch (e) {}
-        commandRecognition = null;
     }
     aggiornaStatoMicUI("🔇 Microfono in pausa durante la domanda...", "#95a5a6");
 }
 
-function riavviaAscoltoSeAttivo() {
-    if (faseCorrente === 'IDLE' || assistenteStaParlando) return;
-    creaEAvviaRecognition();
-}
-
 function fermaAscoltoDefinitivo() {
     faseCorrente = 'IDLE';
+    assistenteStaParlando = false;
     pulisciTimerECodaVocale();
-    fermaAscoltoTemporaneo();
+    if (commandRecognition) {
+        try {
+            commandRecognition.onend = null;
+            commandRecognition.abort();
+        } catch (e) {}
+        riconoscimentoAttivo = false;
+    }
 }
 
 function mostraComandoRilevato(msg) {
@@ -656,7 +693,7 @@ function iniziaIntervista() {
     rispostaCorrenteBuffer = "";
     ultimoTestoProvvisorio = "";
 
-    // 1. Sblocca il player WAV nel tocco sincrono dell'utente
+    // Sblocca il player WAV nel tocco sincrono dell'utente
     try {
         bipPlayer.volume = 0.01;
         bipPlayer.play().then(() => {
@@ -666,16 +703,8 @@ function iniziaIntervista() {
         }).catch(() => { bipPlayer.volume = 1.0; });
     } catch (e) {}
 
-    // 2. Sblocca permesso SpeechRecognition nel tocco sincrono su iOS
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRec) {
-        try {
-            const warmRec = new SpeechRec();
-            warmRec.lang = 'it-IT';
-            warmRec.start();
-            setTimeout(() => { try { warmRec.abort(); } catch (e) {} }, 120);
-        } catch (e) {}
-    }
+    // Inizializza l'istanza SpeechRecognition direttamente dentro il gesto utente (senza abortirla!)
+    initPersistentRecognition();
 
     faseCorrente = 'INTERVIEW';
     document.getElementById('startControls').style.display = 'none';
@@ -712,7 +741,7 @@ function chiediComeRinominareFile() {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● BIP! PRONUNCIA IL NOME DEL FILE ORA';
-            riavviaAscoltoSeAttivo();
+            avviaRecognitionSicuro();
         });
     };
 
@@ -755,7 +784,7 @@ function confermaNomeFile() {
 
     aggiornaNomeDownload();
     faseCorrente = 'POST_AUDIO';
-    riavviaAscoltoSeAttivo();
+    avviaRecognitionSicuro();
 }
 
 function mostraELeggiDomanda() {
@@ -798,8 +827,8 @@ function mostraELeggiDomanda() {
             if (tokenCorrente !== sessioneDomandaToken) return;
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-            riavviaAscoltoSeAttivo();
+            badge.textContent = '● RISPONDI ORA (POI DI' "SUCCESSIVO")';
+            avviaRecognitionSicuro();
         });
     };
 
