@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 2.1</title>
+    <title>Pipeline Vocale Axitea 2.2</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -24,52 +24,31 @@
         .card {
             background: #243342;
             border-radius: 16px;
-            padding: 20px 18px;
+            padding: 22px 18px;
             box-shadow: 0 8px 24px rgba(0,0,0,0.3);
             margin-bottom: 16px;
             text-align: center;
         }
-        .progress-bar { width: 100%; height: 6px; background: #34495e; border-radius: 4px; overflow: hidden; margin-bottom: 14px; }
+        .progress-bar { width: 100%; height: 6px; background: #34495e; border-radius: 4px; overflow: hidden; margin-bottom: 16px; }
         .progress-fill { height: 100%; background: #2ecc71; width: 0%; transition: width 0.3s ease; }
-        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; margin-bottom: 12px; background: #34495e; color: #bdc3c7; }
+        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; background: #34495e; color: #bdc3c7; }
         .status-speaking { background: #2980b9; color: #fff; }
         .status-listening { background: #e74c3c; color: #fff; animation: pulse 1.4s infinite; }
         @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.65; } 100% { opacity: 1; } }
-        .question-text { font-size: 1.22rem; font-weight: 600; line-height: 1.4; min-height: 70px; display: flex; align-items: center; justify-content: center; color: #ffffff; margin: 6px 0 12px 0; }
-        .btn-mic-big {
-            width: 100%;
-            padding: 14px;
-            border-radius: 12px;
-            border: 2px solid #2ecc71;
-            background: #143627;
-            color: #2ecc71;
-            font-size: 0.96rem;
-            font-weight: 700;
-            cursor: pointer;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .btn-mic-big.mic-off {
-            border-color: #e67e22;
-            background: #3b2614;
-            color: #f39c12;
-        }
+        .question-text { font-size: 1.25rem; font-weight: 600; line-height: 1.4; min-height: 75px; display: flex; align-items: center; justify-content: center; color: #ffffff; margin: 8px 0; }
         .live-transcript-box {
             background: #1a252f;
             border: 1px dashed #3498db;
             border-radius: 8px;
             padding: 10px;
-            font-size: 0.92rem;
+            font-size: 0.88rem;
             color: #2ecc71;
             min-height: 46px;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
             text-align: left;
             word-break: break-word;
         }
-        .voice-hint { background: #1a252f; border-radius: 8px; padding: 8px 12px; font-size: 0.78rem; color: #95a5a6; margin-bottom: 12px; line-height: 1.4; }
+        .voice-hint { background: #1a252f; border-radius: 8px; padding: 8px 12px; font-size: 0.78rem; color: #95a5a6; margin-bottom: 14px; line-height: 1.4; }
         .voice-hint strong { color: #3498db; }
         .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 1.02rem; font-weight: 700; cursor: pointer; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; }
         .btn:active { transform: scale(0.98); }
@@ -77,6 +56,7 @@
         .btn-next { background: #3498db; color: white; font-size: 1.05rem; padding: 16px; }
         .btn-prev { background: #2c3e50; color: #ecf0f1; border: 1px solid #46627f; font-size: 0.95rem; padding: 14px; }
         .btn-success { background: #27ae60; color: white; }
+        .btn-audio { background: #8e44ad; color: white; }
         .btn-secondary { background: #34495e; color: #ecf0f1; }
         .btn-danger { background: transparent; border: 1px solid #7f8c8d; color: #bdc3c7; font-size: 0.88rem; padding: 11px; }
         .filename-box { background: #1a252f; border: 1px solid #46627f; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: left; }
@@ -90,13 +70,13 @@
         .summary-list strong { color: #3498db; }
         .manual-edit-input {
             width: 100%;
-            margin-top: 2px;
-            padding: 11px 12px;
+            margin-top: 4px;
+            padding: 10px 12px;
             border-radius: 8px;
             border: 1px solid #46627f;
             background: #1a252f;
             color: #fff;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
         }
         footer {
             text-align: center;
@@ -109,8 +89,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 2.1</h1>
-        <span class="badge-offline">REL 2.1</span>
+        <h1>🎙️ Pipeline Vocale Axitea 2.2</h1>
+        <span class="badge-offline">JSON + AUDIO</span>
     </header>
 
     <div class="container">
@@ -121,32 +101,24 @@
             <div id="statusBadge" class="status-badge">PRONTO ALL'AVVIO</div>
 
             <div id="questionText" class="question-text">
-                Premi il pulsante per iniziare il resoconto vocale e generare il file JSON per la Dashboard.
+                Premi il pulsante per iniziare il resoconto vocale e generare sia il file JSON sia la registrazione audio.
             </div>
 
             <div id="startControls">
                 <button type="button" class="btn btn-primary" onclick="iniziaIntervista()">
                     🎙️ Inizia Resoconto Vocale
                 </button>
-                <button type="button" class="btn btn-secondary" onclick="testAudioGenerale()">
-                    🔊 Prova Audio / Voce
-                </button>
-                <div id="testAudioFeedback" style="font-size: 0.82rem; color: #2ecc71; margin: 6px 0; font-weight: 600;"></div>
-                <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 6px;">
-                    Al primo avvio consenti l'accesso al microfono se richiesto dal browser.
+                <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
+                    Al termine potrai salvare sia <code>PuzzlePipeline_&lt;Nome&gt;.json</code> sia il file audio registrato.
                 </p>
             </div>
 
             <div id="recordingControls" style="display: none;">
-                <button type="button" id="bigMicTriggerBtn" class="btn-mic-big mic-off" onclick="attivaMicSuGestoUtente()">
-                    <span id="micHwStatusText">⏳ Attendi fine lettura domanda...</span>
-                </button>
-
                 <div id="liveTranscriptBox" class="live-transcript-box">
                     <span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>
                 </div>
 
-                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Scrivi o usa il microfono tastiera..." oninput="aggiornaDaInputManuale(this.value)">
+                <input type="text" id="manualFieldOverride" class="manual-edit-input" placeholder="Oppure scrivi/correggi qui la risposta..." oninput="aggiornaDaInputManuale(this.value)">
 
                 <div class="voice-hint" style="margin-top: 10px;">
                     🗣️ Comandi vocali: pronuncia <strong>"Successivo"</strong>, <strong>"Salta"</strong>, <strong>"Precedente"</strong> o <strong>"Termina"</strong>.
@@ -174,22 +146,21 @@
             </div>
         </div>
 
-        <!-- SCHERMATA 2.5: CHIEDE COME RINOMINARE IL FILE -->
+        <!-- SCHERMATA 2.5: CHIEDE COME RINOMINARE I FILE -->
         <div id="askFilenameCard" class="card" style="display: none;">
             <div id="askFilenameBadge" class="status-badge status-speaking">ASSISTENTE IN VOCE...</div>
             <div class="question-text" style="min-height: 60px;">
-                Come vuoi rinominare il file?
+                Come vuoi rinominare i file?
             </div>
             <p style="font-size: 0.82rem; color: #95a5a6; margin-bottom: 12px;">
                 Pronuncia il nome del cliente/progetto oppure <strong>"Conferma"</strong>.
             </p>
 
             <div class="filename-box">
-                <label for="askFileSuffixInput">Nome file:</label>
+                <label for="askFileSuffixInput">Nome base file:</label>
                 <div class="filename-input-row">
                     <span class="filename-prefix">PuzzlePipeline_</span>
                     <input type="text" id="askFileSuffixInput" placeholder="Nome_Prospect">
-                    <span class="filename-ext">.json</span>
                 </div>
             </div>
 
@@ -198,26 +169,29 @@
             </button>
         </div>
 
-        <!-- SCHERMATA 3: SALVATAGGIO FILE JSON -->
+        <!-- SCHERMATA 3: SALVATAGGIO FILE JSON + AUDIO -->
         <div id="postAudioCard" class="card" style="display: none;">
-            <div class="status-badge status-listening">● FILE JSON PRONTO</div>
+            <div class="status-badge status-listening">● FILE PRONTI PER IL SALVATAGGIO</div>
             <p style="font-size: 0.85rem; color: #bdc3c7; margin-bottom: 10px;">
-                Salva il file <strong>.json</strong> sul dispositivo e caricalo in <strong>Dashboard &rarr; Carica Dati / Audio (Senza AI)</strong>.
+                Salva il file <strong>.json</strong> (per importazione diretta senza AI) e/o il file <strong>audio</strong>.
             </p>
 
             <div id="summaryList" class="summary-list"></div>
 
             <div class="filename-box">
-                <label for="customFileSuffix">Nome File JSON:</label>
+                <label for="customFileSuffix">Nome File:</label>
                 <div class="filename-input-row">
                     <span class="filename-prefix">PuzzlePipeline_</span>
                     <input type="text" id="customFileSuffix" oninput="aggiornaNomeDownload()">
-                    <span class="filename-ext">.json</span>
                 </div>
             </div>
 
             <button type="button" class="btn btn-success" onclick="salvaDatiJsonSulTelefono()">
                 📄 Salva File Dati (.json)
+            </button>
+
+            <button type="button" id="saveAudioBtn" class="btn btn-audio" onclick="salvaAudioSulTelefono()">
+                🎵 Salva Registrazione Audio
             </button>
 
             <button type="button" class="btn btn-danger" onclick="location.reload()">
@@ -229,7 +203,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 2.1</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 2.2 (JSON + Audio)</footer>
 
 <script>
 const DOMANDE = [
@@ -256,58 +230,21 @@ const SERVIZI_VALIDI = [
     "Video-Sorveglianza", "Video-Termiche"
 ];
 
+let mediaRecorder = null;
+let audioChunks = [];
+let audioBlobFinale = null;
+let audioEstensione = "webm";
+let micStream = null;
+
 let indice = 0;
+let annullato = false;
 let nomePronunciatoFile = "";
 let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
-let ultimoTestoProvvisorio = "";
 
 let commandRecognition = null;
-let faseCorrente = 'IDLE';
+let faseCorrente = 'IDLE'; // 'INTERVIEW' | 'ASK_FILENAME' | 'POST_AUDIO' | 'IDLE'
 let assistenteStaParlando = false;
-
-window.currentUtterance = null;
-let turnoParacaduteTimer = null;
-let sequenzaTimer = null;
-let sessioneDomandaToken = 0;
-
-function aggiornaStatoMicUI(testo, attivo = false) {
-    const el = document.getElementById('micHwStatusText');
-    const btn = document.getElementById('bigMicTriggerBtn');
-    if (el) el.textContent = testo;
-    if (btn) {
-        if (attivo) btn.classList.remove('mic-off');
-        else btn.classList.add('mic-off');
-    }
-}
-
-function getVoceItaliana() {
-    if (!('speechSynthesis' in window)) return null;
-    const voci = window.speechSynthesis.getVoices();
-    return voci.find(v => v.lang && v.lang.toLowerCase().startsWith('it')) || null;
-}
-
-if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = () => { getVoceItaliana(); };
-}
-
-function testAudioGenerale() {
-    const fb = document.getElementById('testAudioFeedback');
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        window.currentUtterance = new SpeechSynthesisUtterance("Prova audio attiva. Puoi iniziare l'intervista.");
-        window.currentUtterance.lang = 'it-IT';
-        const voce = getVoceItaliana();
-        if (voce) window.currentUtterance.voice = voce;
-        if (fb) fb.textContent = "🔊 Riproduzione voce in corso...";
-        window.currentUtterance.onend = () => {
-            if (fb) fb.textContent = "✅ Test voce completato!";
-        };
-        window.speechSynthesis.speak(window.currentUtterance);
-    } else if (fb) {
-        fb.textContent = "⚠️ Sintesi vocale non disponibile su questo browser.";
-    }
-}
 
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
@@ -327,36 +264,28 @@ function getBaseNomeFile() {
 }
 
 function aggiornaNomeDownload() {
-    document.getElementById('saveStatus').textContent = `Pronto: ${getBaseNomeFile()}.json`;
+    const base = getBaseNomeFile();
+    document.getElementById('saveStatus').textContent = `Pronti: ${base}.json e ${base}.${audioEstensione}`;
 }
 
 function aggiornaDaInputManuale(valore) {
     rispostaCorrenteBuffer = valore;
-    ultimoTestoProvvisorio = "";
     document.getElementById('liveTranscriptBox').textContent = valore || "Risposta rilevata per questo campo...";
 }
 
 function salvaRispostaCorrente() {
     if (!DOMANDE[indice]) return;
     const campo = DOMANDE[indice].campo;
-
-    let combinato = rispostaCorrenteBuffer.trim();
-    if (!combinato && ultimoTestoProvvisorio.trim()) {
-        combinato = ultimoTestoProvvisorio
-            .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
-            .trim();
-    }
-
-    if (combinato && !/^(salta|nessuno|non lo so|zero)$/i.test(combinato)) {
-        risposteRaccolte[campo] = combinato;
+    const testoPulito = rispostaCorrenteBuffer.trim();
+    if (testoPulito && !/^(salta|nessuno|non lo so|zero)$/i.test(testoPulito)) {
+        risposteRaccolte[campo] = testoPulito;
         if (campo === 'nomeProspect' && !nomePronunciatoFile) {
-            nomePronunciatoFile = sanitizzaNomeFile(combinato);
+            nomePronunciatoFile = sanitizzaNomeFile(testoPulito);
         }
-    } else if (!combinato) {
+    } else if (!testoPulito) {
         delete risposteRaccolte[campo];
     }
     rispostaCorrenteBuffer = "";
-    ultimoTestoProvvisorio = "";
 }
 
 function normalizzaNumero(str) {
@@ -433,45 +362,28 @@ function costruisciPayloadStrutturato() {
     return out;
 }
 
-// ARCHITETTURA SINGLE-STREAM CONTINUOUS (come nelle release iniziali che funzionavano, senza stop/start o getUserMedia concorrenti)
-function initSingleStreamRecognition() {
+function initCommandRecognition() {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRec) {
-        aggiornaStatoMicUI("⚠️ Browser senza dettatura web (usa campo testo)", false);
-        return;
-    }
-
-    if (commandRecognition) return;
+    if (!SpeechRec) return;
 
     commandRecognition = new SpeechRec();
     commandRecognition.lang = 'it-IT';
     commandRecognition.continuous = true;
     commandRecognition.interimResults = true;
-    commandRecognition.maxAlternatives = 1;
-
-    commandRecognition.onstart = () => {
-        if (!assistenteStaParlando && faseCorrente !== 'IDLE') {
-            aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
-        }
-    };
 
     commandRecognition.onresult = (event) => {
-        // Ignora l'audio mentre parla la sintesi vocale (evita auto-ascolto), ma NON chiude il canale hardware
-        if (assistenteStaParlando || faseCorrente === 'IDLE') return;
+        if (assistenteStaParlando) return;
 
-        let provvisorio = "";
+        let testoProvvisorio = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
             const testoOriginale = event.results[i][0].transcript.trim();
             const testo = testoOriginale.toLowerCase();
             if (!testo) continue;
 
             if (!event.results[i].isFinal) {
-                provvisorio += testoOriginale + " ";
-                ultimoTestoProvvisorio = provvisorio.trim();
+                testoProvvisorio += testoOriginale + " ";
                 continue;
             }
-
-            ultimoTestoProvvisorio = "";
 
             if (faseCorrente === 'INTERVIEW') {
                 const senzaComandi = testoOriginale
@@ -487,108 +399,55 @@ function initSingleStreamRecognition() {
                 if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
                     mostraComandoRilevato('⏭️ Comando: "Successivo"');
                     prossimaDomanda();
-                    return;
                 } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
                     mostraComandoRilevato('⏮️ Comando: "Precedente"');
                     domandaPrecedente();
-                    return;
                 } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
                     mostraComandoRilevato('✅ Comando: "Termina"');
                     terminaIntervista();
-                    return;
                 }
             } else if (faseCorrente === 'ASK_FILENAME') {
                 if (/^(salta|conferma|va bene|ok|lascia così|così)$/i.test(testo)) {
                     confermaNomeFile();
-                    return;
                 } else {
                     const nuovoSuffisso = sanitizzaNomeFile(testoOriginale);
                     if (nuovoSuffisso.length > 0) {
                         nomePronunciatoFile = nuovoSuffisso;
                         document.getElementById('askFileSuffixInput').value = nuovoSuffisso;
                         confermaNomeFile();
-                        return;
                     }
                 }
             } else if (faseCorrente === 'POST_AUDIO') {
                 if (testo.includes('salva')) {
                     salvaDatiJsonSulTelefono();
-                    return;
                 }
             }
         }
 
-        if (faseCorrente === 'INTERVIEW' && provvisorio) {
+        if (faseCorrente === 'INTERVIEW' && testoProvvisorio) {
             document.getElementById('liveTranscriptBox').textContent =
-                (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + provvisorio;
-        }
-    };
-
-    commandRecognition.onerror = (event) => {
-        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-            aggiornaStatoMicUI("❌ Permesso microfono negato dal browser", false);
-        } else if (event.error === 'network') {
-            aggiornaStatoMicUI("❌ Errore rete motore vocale (usa campo testo)", false);
+                (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + testoProvvisorio;
         }
     };
 
     commandRecognition.onend = () => {
-        // Riavvia automaticamente il flusso continuo finché l'intervista è aperta
-        if (faseCorrente !== 'IDLE') {
-            setTimeout(() => {
-                if (faseCorrente !== 'IDLE' && commandRecognition) {
-                    try { commandRecognition.start(); } catch (e) {}
-                }
-            }, 250);
+        if (faseCorrente !== 'IDLE' && commandRecognition) {
+            try { commandRecognition.start(); } catch (e) {}
         }
     };
-
-    try {
-        commandRecognition.start();
-    } catch (e) {}
 }
 
-function attivaMicSuGestoUtente() {
-    pulisciTimerECodaVocale();
-    assistenteStaParlando = false;
-    const badge = document.getElementById('statusBadge');
-    if (badge) {
-        badge.className = 'status-badge status-listening';
-        badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-    }
-    aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
-    if (!commandRecognition) {
-        initSingleStreamRecognition();
-    } else {
+function avviaAscoltoComandi() {
+    if (!commandRecognition) initCommandRecognition();
+    if (commandRecognition) {
         try { commandRecognition.start(); } catch (e) {}
     }
 }
 
-function pulisciTimerECodaVocale() {
-    sessioneDomandaToken++;
-    if (turnoParacaduteTimer) {
-        clearTimeout(turnoParacaduteTimer);
-        turnoParacaduteTimer = null;
-    }
-    if (sequenzaTimer) {
-        clearTimeout(sequenzaTimer);
-        sequenzaTimer = null;
-    }
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-    }
-}
-
-function fermaAscoltoDefinitivo() {
+function fermaAscoltoComandi() {
     faseCorrente = 'IDLE';
-    assistenteStaParlando = false;
-    pulisciTimerECodaVocale();
     if (commandRecognition) {
-        try {
-            commandRecognition.onend = null;
-            commandRecognition.abort();
-        } catch (e) {}
-        commandRecognition = null;
+        try { commandRecognition.stop(); } catch (e) {}
     }
 }
 
@@ -600,26 +459,62 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-function iniziaIntervista() {
+async function iniziaIntervista() {
+    // Sblocco sincrono sintesi vocale
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const unlock = new SpeechSynthesisUtterance(" ");
+        unlock.volume = 0;
+        window.speechSynthesis.speak(unlock);
+    }
+
+    audioChunks = [];
+    audioBlobFinale = null;
+    annullato = false;
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
-    ultimoTestoProvvisorio = "";
+
+    try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        let options = {};
+        if (typeof MediaRecorder !== 'undefined') {
+            if (MediaRecorder.isTypeSupported('audio/webm')) {
+                options = { mimeType: 'audio/webm' };
+                audioEstensione = 'webm';
+            } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+                options = { mimeType: 'audio/mp4' };
+                audioEstensione = 'm4a';
+            }
+            mediaRecorder = new MediaRecorder(micStream, options);
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) audioChunks.push(e.data);
+            };
+            mediaRecorder.onstop = () => {
+                if (micStream) {
+                    micStream.getTracks().forEach(t => t.stop());
+                    micStream = null;
+                }
+                if (!annullato && audioChunks.length > 0) {
+                    audioBlobFinale = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                }
+            };
+            mediaRecorder.start(1000);
+        }
+    } catch (err) {
+        console.warn("Registrazione audio non disponibile, procedo con dettatura JSON:", err);
+    }
 
     faseCorrente = 'INTERVIEW';
+    avviaAscoltoComandi();
+
     document.getElementById('startControls').style.display = 'none';
     document.getElementById('recordingControls').style.display = 'block';
-
-    // Avvia subito l'unico flusso SpeechRecognition dentro il clic utente (senza getUserMedia concorrente)
-    initSingleStreamRecognition();
     mostraELeggiDomanda();
 }
 
 function chiediComeRinominareFile() {
-    pulisciTimerECodaVocale();
-    const tokenCorrente = sessioneDomandaToken;
-
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
@@ -633,40 +528,29 @@ function chiediComeRinominareFile() {
     badge.className = 'status-badge status-speaking';
     badge.textContent = 'ASSISTENTE IN VOCE...';
 
-    let attivato = false;
-    const avviaAscoltoNome = () => {
-        if (attivato || tokenCorrente !== sessioneDomandaToken) return;
-        attivato = true;
-        if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
-
-        setTimeout(() => {
-            if (tokenCorrente !== sessioneDomandaToken) return;
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare i file?");
+        utter.lang = 'it-IT';
+        const fallback = setTimeout(() => {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-        }, 300);
-    };
-
-    sequenzaTimer = setTimeout(() => {
-        if (tokenCorrente !== sessioneDomandaToken) return;
-        if ('speechSynthesis' in window) {
-            window.currentUtterance = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
-            window.currentUtterance.lang = 'it-IT';
-            const voce = getVoceItaliana();
-            if (voce) window.currentUtterance.voice = voce;
-
-            turnoParacaduteTimer = setTimeout(avviaAscoltoNome, 8000);
-            window.currentUtterance.onend = () => { avviaAscoltoNome(); };
-            window.currentUtterance.onerror = () => { avviaAscoltoNome(); };
-            window.speechSynthesis.speak(window.currentUtterance);
-        } else {
-            avviaAscoltoNome();
-        }
-    }, 200);
+        }, 2500);
+        utter.onend = () => {
+            clearTimeout(fallback);
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
+        };
+        window.speechSynthesis.speak(utter);
+    } else {
+        assistenteStaParlando = false;
+    }
 }
 
 function confermaNomeFile() {
-    pulisciTimerECodaVocale();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
@@ -676,6 +560,11 @@ function confermaNomeFile() {
     document.getElementById('askFilenameCard').style.display = 'none';
     document.getElementById('postAudioCard').style.display = 'block';
     document.getElementById('customFileSuffix').value = suffissoFinale;
+
+    const saveAudioBtn = document.getElementById('saveAudioBtn');
+    if (saveAudioBtn) {
+        saveAudioBtn.style.display = audioBlobFinale ? 'flex' : 'none';
+    }
 
     const payload = costruisciPayloadStrutturato();
     const summaryEl = document.getElementById('summaryList');
@@ -694,9 +583,6 @@ function mostraELeggiDomanda() {
         return;
     }
 
-    pulisciTimerECodaVocale();
-    const tokenCorrente = sessioneDomandaToken;
-
     const perc = Math.round(((indice + 1) / DOMANDE.length) * 100);
     document.getElementById('progressFill').style.width = perc + '%';
 
@@ -705,57 +591,41 @@ function mostraELeggiDomanda() {
 
     const campoAttuale = DOMANDE[indice].campo;
     rispostaCorrenteBuffer = risposteRaccolte[campoAttuale] || "";
-    ultimoTestoProvvisorio = "";
     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
     document.getElementById('liveTranscriptBox').innerHTML = rispostaCorrenteBuffer
         ? rispostaCorrenteBuffer
-        : '<span style="color:#7f8c8d;">Attendi la fine della domanda...</span>';
+        : '<span style="color:#7f8c8d;">Risposta rilevata per questo campo...</span>';
 
     const badge = document.getElementById('statusBadge');
     badge.className = 'status-badge status-speaking';
     badge.textContent = `DOMANDA ${indice + 1} DI ${DOMANDE.length} — ASCOLTA...`;
-    aggiornaStatoMicUI("🔇 Lettura domanda in corso...", false);
 
-    assistenteStaParlando = true;
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        assistenteStaParlando = true;
+        const utter = new SpeechSynthesisUtterance(testo);
+        utter.lang = 'it-IT';
 
-    let turnoAttivato = false;
-    const avviaTurnoUtente = () => {
-        if (turnoAttivato || tokenCorrente !== sessioneDomandaToken) return;
-        turnoAttivato = true;
-        if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
-
-        setTimeout(() => {
-            if (tokenCorrente !== sessioneDomandaToken) return;
+        const fallback = setTimeout(() => {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-            aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
-        }, 300);
-    };
+        }, 4500);
 
-    sequenzaTimer = setTimeout(() => {
-        if (tokenCorrente !== sessioneDomandaToken) return;
-
-        if ('speechSynthesis' in window) {
-            window.currentUtterance = new SpeechSynthesisUtterance(testo);
-            window.currentUtterance.lang = 'it-IT';
-            const voce = getVoceItaliana();
-            if (voce) window.currentUtterance.voice = voce;
-
-            turnoParacaduteTimer = setTimeout(avviaTurnoUtente, 12000);
-
-            window.currentUtterance.onend = () => {
-                avviaTurnoUtente();
-            };
-            window.currentUtterance.onerror = () => {
-                avviaTurnoUtente();
-            };
-
-            window.speechSynthesis.speak(window.currentUtterance);
-        } else {
-            avviaTurnoUtente();
-        }
-    }, 200);
+        utter.onend = () => {
+            clearTimeout(fallback);
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+        };
+        utter.onerror = () => {
+            clearTimeout(fallback);
+            assistenteStaParlando = false;
+            badge.className = 'status-badge status-listening';
+            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
+        };
+        window.speechSynthesis.speak(utter);
+    }
 }
 
 function prossimaDomanda() {
@@ -776,13 +646,24 @@ function ripetiDomanda() {
 
 function terminaIntervista() {
     salvaRispostaCorrente();
-    pulisciTimerECodaVocale();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     assistenteStaParlando = false;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
     chiediComeRinominareFile();
 }
 
 function annullaIntervista() {
-    fermaAscoltoDefinitivo();
+    annullato = true;
+    fermaAscoltoComandi();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+    if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+    }
     location.reload();
 }
 
@@ -797,7 +678,7 @@ async function salvaDatiJsonSulTelefono() {
     if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
         try {
             await navigator.share({ files: [fileObj], title: nomeFile });
-            document.getElementById('saveStatus').textContent = `✅ Salvato: ${nomeFile} (caricalo su Dashboard senza AI)`;
+            document.getElementById('saveStatus').textContent = `✅ JSON salvato: ${nomeFile}`;
             return;
         } catch (err) {}
     }
@@ -808,7 +689,37 @@ async function salvaDatiJsonSulTelefono() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    document.getElementById('saveStatus').textContent = `✅ Salvato: ${nomeFile} (caricalo su Dashboard senza AI)`;
+    document.getElementById('saveStatus').textContent = `✅ JSON salvato: ${nomeFile}`;
+}
+
+async function salvaAudioSulTelefono() {
+    if (!audioBlobFinale && audioChunks.length > 0) {
+        audioBlobFinale = new Blob(audioChunks, { type: 'audio/webm' });
+    }
+    if (!audioBlobFinale) {
+        document.getElementById('saveStatus').textContent = "⚠️ Nessuna registrazione audio disponibile.";
+        return;
+    }
+
+    const nomeAudio = `${getBaseNomeFile()}.${audioEstensione}`;
+    const fileObj = new File([audioBlobFinale], nomeAudio, { type: audioBlobFinale.type });
+    const url = URL.createObjectURL(audioBlobFinale);
+
+    if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+        try {
+            await navigator.share({ files: [fileObj], title: nomeAudio });
+            document.getElementById('saveStatus').textContent = `✅ Audio salvato: ${nomeAudio}`;
+            return;
+        } catch (err) {}
+    }
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nomeAudio;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    document.getElementById('saveStatus').textContent = `✅ Audio salvato: ${nomeAudio}`;
 }
 </script>
 
