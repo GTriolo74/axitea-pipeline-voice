@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 2.2</title>
+    <title>Pipeline Vocale Axitea v1.4</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -56,7 +56,6 @@
         .btn-next { background: #3498db; color: white; font-size: 1.05rem; padding: 16px; }
         .btn-prev { background: #2c3e50; color: #ecf0f1; border: 1px solid #46627f; font-size: 0.95rem; padding: 14px; }
         .btn-success { background: #27ae60; color: white; }
-        .btn-audio { background: #8e44ad; color: white; }
         .btn-secondary { background: #34495e; color: #ecf0f1; }
         .btn-danger { background: transparent; border: 1px solid #7f8c8d; color: #bdc3c7; font-size: 0.88rem; padding: 11px; }
         .filename-box { background: #1a252f; border: 1px solid #46627f; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: left; }
@@ -65,18 +64,18 @@
         .filename-prefix { color: #3498db; font-weight: 700; font-size: 0.92rem; white-space: nowrap; }
         .filename-input-row input { border: none; background: transparent; color: #ffffff; font-size: 0.95rem; font-weight: 600; padding: 10px 4px; width: 100%; outline: none; }
         .filename-ext { color: #95a5a6; font-size: 0.85rem; white-space: nowrap; }
-        .summary-list { text-align: left; background: #1a252f; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.82rem; max-height: 200px; overflow-y: auto; }
+        .summary-list { text-align: left; background: #1a252f; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.82rem; max-height: 210px; overflow-y: auto; }
         .summary-list div { padding: 4px 0; border-bottom: 1px solid #243342; }
         .summary-list strong { color: #3498db; }
         .manual-edit-input {
             width: 100%;
-            margin-top: 4px;
-            padding: 10px 12px;
-            border-radius: 8px;
+            margin-top: 6px;
+            padding: 8px 10px;
+            border-radius: 6px;
             border: 1px solid #46627f;
             background: #1a252f;
             color: #fff;
-            font-size: 0.92rem;
+            font-size: 0.88rem;
         }
         footer {
             text-align: center;
@@ -89,8 +88,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 2.2</h1>
-        <span class="badge-offline">JSON + AUDIO</span>
+        <h1>🎙️ Pipeline Vocale Axitea v1.4</h1>
+        <span class="badge-offline">REL 1.4</span>
     </header>
 
     <div class="container">
@@ -101,7 +100,7 @@
             <div id="statusBadge" class="status-badge">PRONTO ALL'AVVIO</div>
 
             <div id="questionText" class="question-text">
-                Premi il pulsante per iniziare il resoconto vocale e generare sia il file JSON sia la registrazione audio.
+                Premi il pulsante per iniziare il resoconto vocale anche senza connessione internet.
             </div>
 
             <div id="startControls">
@@ -109,7 +108,7 @@
                     🎙️ Inizia Resoconto Vocale
                 </button>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 8px;">
-                    Al termine potrai salvare sia <code>PuzzlePipeline_&lt;Nome&gt;.json</code> sia il file audio registrato.
+                    Al termine potrai salvare sia il file <code>.json</code> (importabile senza AI) sia la registrazione audio.
                 </p>
             </div>
 
@@ -146,18 +145,18 @@
             </div>
         </div>
 
-        <!-- SCHERMATA 2.5: CHIEDE COME RINOMINARE I FILE -->
+        <!-- SCHERMATA 2.5: CHIEDE COME RINOMINARE IL FILE -->
         <div id="askFilenameCard" class="card" style="display: none;">
             <div id="askFilenameBadge" class="status-badge status-speaking">ASSISTENTE IN VOCE...</div>
             <div class="question-text" style="min-height: 60px;">
-                Come vuoi rinominare i file?
+                Come vuoi rinominare il file?
             </div>
             <p style="font-size: 0.82rem; color: #95a5a6; margin-bottom: 12px;">
                 Pronuncia il nome del cliente/progetto oppure <strong>"Conferma"</strong>.
             </p>
 
             <div class="filename-box">
-                <label for="askFileSuffixInput">Nome base file:</label>
+                <label for="askFileSuffixInput">Nome file:</label>
                 <div class="filename-input-row">
                     <span class="filename-prefix">PuzzlePipeline_</span>
                     <input type="text" id="askFileSuffixInput" placeholder="Nome_Prospect">
@@ -169,11 +168,11 @@
             </button>
         </div>
 
-        <!-- SCHERMATA 3: SALVATAGGIO FILE JSON + AUDIO -->
+        <!-- SCHERMATA 3: SALVATAGGIO AUDIO E JSON -->
         <div id="postAudioCard" class="card" style="display: none;">
-            <div class="status-badge status-listening">● FILE PRONTI PER IL SALVATAGGIO</div>
+            <div class="status-badge status-listening">● REGISTRAZIONE COMPLETATA</div>
             <p style="font-size: 0.85rem; color: #bdc3c7; margin-bottom: 10px;">
-                Salva il file <strong>.json</strong> (per importazione diretta senza AI) e/o il file <strong>audio</strong>.
+                Salva il file <strong>.json</strong> (importazione diretta senza AI) oppure il file audio <strong>.webm</strong>.
             </p>
 
             <div id="summaryList" class="summary-list"></div>
@@ -190,8 +189,8 @@
                 📄 Salva File Dati (.json)
             </button>
 
-            <button type="button" id="saveAudioBtn" class="btn btn-audio" onclick="salvaAudioSulTelefono()">
-                🎵 Salva Registrazione Audio
+            <button type="button" id="saveAudioBtn" class="btn btn-secondary" onclick="salvaAudioSulTelefono()">
+                🎵 Salva Registrazione Audio (.webm)
             </button>
 
             <button type="button" class="btn btn-danger" onclick="location.reload()">
@@ -203,9 +202,11 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 2.2 (JSON + Audio)</footer>
+    <footer>index.html &bull; Allineato a intervista_mobile.html Release 1.4</footer>
 
 <script>
+const APP_VERSION = "1.4";
+
 const DOMANDE = [
     {"campo": "codiceCliente", "domanda": "Domanda 1: Qual è il codice cliente, se già censito?"},
     {"campo": "nomeProspect", "domanda": "Domanda 2: Qual è il nome dell'azienda prospect?"},
@@ -218,7 +219,7 @@ const DOMANDE = [
     {"campo": "Sales", "domanda": "Domanda 9: Chi è il commerciale Sales titolare della trattativa?"},
     {"campo": "Confidenza", "domanda": "Domanda 10: Qual è la percentuale di confidenza? Scegli tra 10, 30, 50, 70 o 100 per cento."},
     {"campo": "Servizio", "domanda": "Domanda 11: Quale servizio Axitea stai proponendo e di che tipo specifico si tratta?"},
-    {"campo": "Canone", "domanda": "Domanda 12: Qual è l'importo del delta canone, del canone totale e dell'eventuale vendita una tantum?"},
+    {"campo": "Canone", "domanda": "Domanda 12: Scandisci 3 valori economici: delta canone, canone totale e vendita una tantum. Se un valore non è presente, pronuncia zero euro."},
     {"campo": "data_fine", "domanda": "Domanda 13: Qual è la data prevista di chiusura?"},
     {"campo": "Note", "domanda": "Domanda 14: Aggiungi ora tutte le note tecniche e commerciali rilevanti per l'offerta."}
 ];
@@ -230,21 +231,23 @@ const SERVIZI_VALIDI = [
     "Video-Sorveglianza", "Video-Termiche"
 ];
 
-let mediaRecorder = null;
+let mediaRecorder;
 let audioChunks = [];
 let audioBlobFinale = null;
+let audioMimeType = "audio/webm";
 let audioEstensione = "webm";
-let micStream = null;
-
 let indice = 0;
 let annullato = false;
 let nomePronunciatoFile = "";
 let risposteRaccolte = {};
 let rispostaCorrenteBuffer = "";
+let ultimoTestoProvvisorio = "";
 
 let commandRecognition = null;
 let faseCorrente = 'IDLE'; // 'INTERVIEW' | 'ASK_FILENAME' | 'POST_AUDIO' | 'IDLE'
 let assistenteStaParlando = false;
+let comandoInEsecuzione = false;
+let ultimoResultIndexProcessato = -1;
 
 function sanitizzaNomeFile(testo) {
     if (!testo) return "";
@@ -258,40 +261,211 @@ function getBaseNomeFile() {
     const inputSuffix = document.getElementById('customFileSuffix');
     let suffisso = inputSuffix ? sanitizzaNomeFile(inputSuffix.value) : sanitizzaNomeFile(nomePronunciatoFile);
     if (!suffisso) {
-        suffisso = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        suffisso = new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
     }
     return `PuzzlePipeline_${suffisso}`;
 }
 
 function aggiornaNomeDownload() {
-    const base = getBaseNomeFile();
-    document.getElementById('saveStatus').textContent = `Pronti: ${base}.json e ${base}.${audioEstensione}`;
+    document.getElementById('saveStatus').textContent = `Pronti: ${getBaseNomeFile()}.json e .${audioEstensione} (v${APP_VERSION})`;
 }
 
 function aggiornaDaInputManuale(valore) {
     rispostaCorrenteBuffer = valore;
+    ultimoTestoProvvisorio = "";
     document.getElementById('liveTranscriptBox').textContent = valore || "Risposta rilevata per questo campo...";
+}
+
+function normalizzaTelefono(raw) {
+    if (!raw) return "";
+    let s = raw.toLowerCase();
+    const mappaCifre = {
+        "zero": "0", "uno": "1", "una": "1", "due": "2", "tre": "3",
+        "quattro": "4", "cinque": "5", "sei": "6", "sette": "7",
+        "otto": "8", "nove": "9", "più": "+"
+    };
+    Object.entries(mappaCifre).forEach(([parola, cifra]) => {
+        s = s.replace(new RegExp(`\\b${parola}\\b`, "g"), cifra);
+    });
+    const hasPlus = s.trim().startsWith("+");
+    const soloNumeri = s.replace(/\D/g, "");
+    return soloNumeri ? (hasPlus ? "+" + soloNumeri : soloNumeri) : "";
+}
+
+function convertiParoleNumeroItaliano(testo) {
+    let s = testo.toLowerCase();
+    const anniParole = {
+        "duemilaventiquattro": " 2024 ", "duemilaventicinque": " 2025 ",
+        "duemilaventisei": " 2026 ", "duemilaventisette": " 2027 ",
+        "duemilaventotto": " 2028 ", "duemilaventinove": " 2029 ",
+        "duemilatrenta": " 2030 ", "duemilatrentuno": " 2031 ",
+        "duemilatrentadue": " 2032 ", "duemilatrentatre": " 2033 ",
+        "duemilatrentaquattro": " 2034 ", "duemilatrentacinque": " 2035 "
+    };
+    Object.entries(anniParole).forEach(([k, v]) => {
+        s = s.replace(new RegExp(k, "g"), v);
+    });
+
+    const numeriParole = [
+        ["trentuno", "31"], ["trenta", "30"],
+        ["ventinove", "29"], ["ventotto", "28"], ["ventoittomaggio", "28 maggio"], ["ventoitt", "28"],
+        ["ventisette", "27"], ["ventisei", "26"], ["venticinque", "25"],
+        ["ventiquattro", "24"], ["ventitre", "23"], ["ventitré", "23"],
+        ["ventidue", "22"], ["ventuno", "21"], ["venti", "20"],
+        ["diciannove", "19"], ["diciotto", "18"], ["diciassette", "17"],
+        ["sedici", "16"], ["quindici", "15"], ["quattordici", "14"],
+        ["tredici", "13"], ["dodici", "12"], ["undici", "11"], ["dieci", "10"],
+        ["primo", "1"], ["nove", "9"], ["otto", "8"], ["sette", "7"],
+        ["sei", "6"], ["cinque", "5"], ["quattro", "4"], ["tre", "3"],
+        ["due", "2"], ["uno", "1"], ["zero", "0"]
+    ];
+    for (const [parola, num] of numeriParole) {
+        s = s.replace(new RegExp(parola, "g"), ` ${num} `);
+    }
+    return s;
+}
+
+function normalizzaDataChiusura(raw) {
+    if (!raw) return "";
+    let s = convertiParoleNumeroItaliano(raw);
+
+    const mIso = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (mIso) {
+        return `${mIso[1]}-${mIso[2].padStart(2, '0')}-${mIso[3].padStart(2, '0')}`;
+    }
+
+    const mNum = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (mNum) {
+        return `${mNum[3]}-${mNum[2].padStart(2, '0')}-${mNum[1].padStart(2, '0')}`;
+    }
+
+    const mesi = {
+        "gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4,
+        "maggio": 5, "giugno": 6, "luglio": 7, "agosto": 8,
+        "settembre": 9, "ottobre": 10, "novembre": 11, "dicembre": 12
+    };
+
+    const oggi = new Date();
+    const annoCorrente = oggi.getFullYear();
+    const meseCorrente = oggi.getMonth() + 1;
+
+    for (const [nomeMese, numMese] of Object.entries(mesi)) {
+        if (s.includes(nomeMese)) {
+            const idxMese = s.indexOf(nomeMese);
+            const primaDelMese = s.slice(0, idxMese);
+            const dopoIlMese = s.slice(idxMese + nomeMese.length);
+
+            const numsPrima = primaDelMese.match(/\d+/g) || [];
+            const numsDopo = dopoIlMese.match(/\d+/g) || [];
+
+            let giorno = numsPrima.length > 0 ? parseInt(numsPrima[numsPrima.length - 1], 10) : null;
+            let anno = null;
+
+            const mAnno4 = dopoIlMese.match(/\b(20\d{2})\b/);
+            if (mAnno4) {
+                anno = parseInt(mAnno4[1], 10);
+            } else if (numsDopo.length >= 2 && numsDopo[0] === "20" && numsDopo[1].length === 2) {
+                anno = parseInt("20" + numsDopo[1], 10);
+            } else if (numsDopo.length === 1 && numsDopo[0].length === 2) {
+                anno = parseInt("20" + numsDopo[0], 10);
+            }
+
+            if (!anno) {
+                anno = (numMese < meseCorrente) ? (annoCorrente + 1) : annoCorrente;
+            }
+
+            const ultimoGiornoMese = new Date(anno, numMese, 0).getDate();
+            if (!giorno || giorno < 1) giorno = ultimoGiornoMese;
+            if (giorno > ultimoGiornoMese) giorno = ultimoGiornoMese;
+
+            return `${anno}-${String(numMese).padStart(2, '0')}-${String(giorno).padStart(2, '0')}`;
+        }
+    }
+
+    const soloCifre = s.replace(/\D/g, "");
+    if (soloCifre.length === 8) {
+        const gg = parseInt(soloCifre.slice(0, 2), 10);
+        const mm = parseInt(soloCifre.slice(2, 4), 10);
+        const aaaa = parseInt(soloCifre.slice(4, 8), 10);
+        if (gg >= 1 && gg <= 31 && mm >= 1 && mm <= 12 && aaaa >= 2020 && aaaa <= 2099) {
+            return `${aaaa}-${String(mm).padStart(2, '0')}-${String(gg).padStart(2, '0')}`;
+        }
+    } else if (soloCifre.length === 6) {
+        const gg = parseInt(soloCifre.slice(0, 2), 10);
+        const mm = parseInt(soloCifre.slice(2, 4), 10);
+        const aa = parseInt("20" + soloCifre.slice(4, 6), 10);
+        if (gg >= 1 && gg <= 31 && mm >= 1 && mm <= 12) {
+            return `${aa}-${String(mm).padStart(2, '0')}-${String(gg).padStart(2, '0')}`;
+        }
+    }
+
+    return "";
 }
 
 function salvaRispostaCorrente() {
     if (!DOMANDE[indice]) return;
     const campo = DOMANDE[indice].campo;
-    const testoPulito = rispostaCorrenteBuffer.trim();
-    if (testoPulito && !/^(salta|nessuno|non lo so|zero)$/i.test(testoPulito)) {
-        risposteRaccolte[campo] = testoPulito;
-        if (campo === 'nomeProspect' && !nomePronunciatoFile) {
-            nomePronunciatoFile = sanitizzaNomeFile(testoPulito);
+
+    const inputEl = document.getElementById('manualFieldOverride');
+    const valoreVisibile = inputEl ? inputEl.value.trim() : "";
+
+    let testoGrezzo = rispostaCorrenteBuffer.trim() || valoreVisibile;
+    if (!testoGrezzo && ultimoTestoProvvisorio.trim()) {
+        testoGrezzo = pulisciComandiDalTesto(ultimoTestoProvvisorio);
+    }
+
+    if (campo === 'Telefono') {
+        const telNumerico = normalizzaTelefono(testoGrezzo);
+        if (telNumerico) {
+            risposteRaccolte[campo] = telNumerico;
+        } else {
+            delete risposteRaccolte[campo];
         }
-    } else if (!testoPulito) {
+    } else if (testoGrezzo && !/^(salta|nessuno|non lo so)$/i.test(testoGrezzo)) {
+        risposteRaccolte[campo] = testoGrezzo;
+        if (campo === 'nomeProspect' && !nomePronunciatoFile) {
+            nomePronunciatoFile = sanitizzaNomeFile(testoGrezzo);
+        }
+    } else if (!testoGrezzo) {
         delete risposteRaccolte[campo];
     }
+
     rispostaCorrenteBuffer = "";
+    ultimoTestoProvvisorio = "";
 }
 
 function normalizzaNumero(str) {
     if (!str) return "";
-    const n = parseFloat(str.replace(",", "."));
+    let s = str.trim();
+    if (s.includes(".") && s.includes(",")) {
+        s = s.replace(/\./g, "").replace(",", ".");
+    } else if (s.includes(",")) {
+        s = s.replace(",", ".");
+    } else if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) {
+        s = s.replace(/\./g, "");
+    }
+    const n = parseFloat(s);
     return isNaN(n) ? "" : String(n);
+}
+
+function estraiTreImporti(testoCanone) {
+    if (!testoCanone) return ["", "", ""];
+    let s = testoCanone.toLowerCase();
+    s = s.replace(/\bzero\s*euro\b/g, " 0 ");
+    s = s.replace(/\b(zero|nessuno|niente)\b/g, " 0 ");
+    s = s.replace(/(\d+(?:[.,]\d+)?)\s*mila\b/g, (_, num) => {
+        const val = parseFloat(num.replace(",", "."));
+        return isNaN(val) ? num : ` ${val * 1000} `;
+    });
+    s = s.replace(/€|euro/g, " ");
+
+    const matches = s.match(/\d+(?:[.,]\d+)*/g) || [];
+    const valori = matches.map(m => normalizzaNumero(m)).filter(v => v !== "");
+    return [
+        valori[0] !== undefined ? valori[0] : "0",
+        valori[1] !== undefined ? valori[1] : "0",
+        valori[2] !== undefined ? valori[2] : "0"
+    ];
 }
 
 function costruisciPayloadStrutturato() {
@@ -307,13 +481,13 @@ function costruisciPayloadStrutturato() {
     }
 
     const out = {
-        codiceCliente: risposteRaccolte.codiceCliente || "",
+        codiceCliente: (risposteRaccolte.codiceCliente || "").trim(),
         nomeProspect: risposteRaccolte.nomeProspect || "",
         SitoWeb: (risposteRaccolte.SitoWeb || "").toLowerCase().replace(/\s+/g, ""),
         Indirizzo_Prospect: risposteRaccolte.Indirizzo_Prospect || "",
         Referente: referente,
         Ruolo: ruolo,
-        Telefono: (risposteRaccolte.Telefono || "").replace(/[^\d+]/g, ""),
+        Telefono: normalizzaTelefono(risposteRaccolte.Telefono || ""),
         PreSales: risposteRaccolte.PreSales || "",
         Sales: risposteRaccolte.Sales || "",
         Confidenza: "",
@@ -322,7 +496,7 @@ function costruisciPayloadStrutturato() {
         Canone: "",
         CanoneTotale: "",
         ValoreVenditaUT: "",
-        data_fine: "",
+        data_fine: normalizzaDataChiusura(risposteRaccolte.data_fine || ""),
         Note: risposteRaccolte.Note || ""
     };
 
@@ -344,22 +518,59 @@ function costruisciPayloadStrutturato() {
     }
 
     if (risposteRaccolte.Canone) {
-        const nums = risposteRaccolte.Canone.match(/\d+(?:[.,]\d+)?/g);
-        if (nums && nums.length > 0) {
-            out.Canone = normalizzaNumero(nums[0]);
-            if (nums[1]) out.CanoneTotale = normalizzaNumero(nums[1]);
-            if (nums[2]) out.ValoreVenditaUT = normalizzaNumero(nums[2]);
-        }
-    }
-
-    if (risposteRaccolte.data_fine) {
-        const mData = risposteRaccolte.data_fine.match(/(\d{1,2})[\/\-\s](\d{1,2})[\/\-\s](\d{4})/);
-        if (mData) {
-            out.data_fine = `${mData[3]}-${mData[2].padStart(2, '0')}-${mData[1].padStart(2, '0')}`;
-        }
+        const [cDelta, cTot, cUT] = estraiTreImporti(risposteRaccolte.Canone);
+        out.Canone = cDelta;
+        out.CanoneTotale = cTot;
+        out.ValoreVenditaUT = cUT;
     }
 
     return out;
+}
+
+function pulisciComandiDalTesto(str) {
+    return (str || "")
+        .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
+        .replace(/[.,!?]+$/g, "")
+        .trim();
+}
+
+function aggiornaAnteprimaVisiva(testoTotale) {
+    const campo = DOMANDE[indice] ? DOMANDE[indice].campo : "";
+    let valoreMostrato = testoTotale;
+    if (campo === 'Telefono') {
+        valoreMostrato = normalizzaTelefono(testoTotale) || testoTotale;
+    } else if (campo === 'data_fine') {
+        const dataIso = normalizzaDataChiusura(testoTotale);
+        valoreMostrato = dataIso ? `${testoTotale} → ${dataIso}` : testoTotale;
+    }
+    document.getElementById('liveTranscriptBox').textContent = valoreMostrato || "Risposta rilevata per questo campo...";
+    document.getElementById('manualFieldOverride').value = testoTotale;
+}
+
+function eseguiComandoVocale(tipoComando, testoSenzaComandi, resultIdx) {
+    if (comandoInEsecuzione) return;
+    comandoInEsecuzione = true;
+    ultimoResultIndexProcessato = resultIdx;
+    setTimeout(() => { comandoInEsecuzione = false; }, 750);
+
+    if (testoSenzaComandi) {
+        if (!rispostaCorrenteBuffer.endsWith(testoSenzaComandi)) {
+            rispostaCorrenteBuffer += (rispostaCorrenteBuffer ? " " : "") + testoSenzaComandi;
+        }
+        aggiornaAnteprimaVisiva(rispostaCorrenteBuffer);
+    }
+    ultimoTestoProvvisorio = "";
+
+    if (tipoComando === 'NEXT') {
+        mostraComandoRilevato('⏭️ Comando: "Successivo"');
+        prossimaDomanda();
+    } else if (tipoComando === 'PREV') {
+        mostraComandoRilevato('⏮️ Comando: "Precedente"');
+        domandaPrecedente();
+    } else if (tipoComando === 'END') {
+        mostraComandoRilevato('✅ Comando: "Termina"');
+        terminaIntervista();
+    }
 }
 
 function initCommandRecognition() {
@@ -376,35 +587,41 @@ function initCommandRecognition() {
 
         let testoProvvisorio = "";
         for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (i <= ultimoResultIndexProcessato) continue;
+
             const testoOriginale = event.results[i][0].transcript.trim();
             const testo = testoOriginale.toLowerCase();
             if (!testo) continue;
 
+            if (faseCorrente === 'INTERVIEW') {
+                const senzaComandi = pulisciComandiDalTesto(testoOriginale);
+
+                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
+                    eseguiComandoVocale('NEXT', senzaComandi, i);
+                    return;
+                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
+                    eseguiComandoVocale('PREV', senzaComandi, i);
+                    return;
+                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
+                    eseguiComandoVocale('END', senzaComandi, i);
+                    return;
+                }
+            }
+
             if (!event.results[i].isFinal) {
                 testoProvvisorio += testoOriginale + " ";
+                ultimoTestoProvvisorio = testoProvvisorio.trim();
                 continue;
             }
 
-            if (faseCorrente === 'INTERVIEW') {
-                const senzaComandi = testoOriginale
-                    .replace(/\b(successiv[oa]|avanti|salta|precedente|indietro|termina|fine intervista)\b/gi, "")
-                    .trim();
+            ultimoResultIndexProcessato = i;
+            ultimoTestoProvvisorio = "";
 
+            if (faseCorrente === 'INTERVIEW') {
+                const senzaComandi = pulisciComandiDalTesto(testoOriginale);
                 if (senzaComandi) {
                     rispostaCorrenteBuffer += (rispostaCorrenteBuffer ? " " : "") + senzaComandi;
-                    document.getElementById('liveTranscriptBox').textContent = rispostaCorrenteBuffer;
-                    document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
-                }
-
-                if (/\bsuccessiv[oa]\b|\bavanti\b|\bsalta\b/.test(testo)) {
-                    mostraComandoRilevato('⏭️ Comando: "Successivo"');
-                    prossimaDomanda();
-                } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
-                    mostraComandoRilevato('⏮️ Comando: "Precedente"');
-                    domandaPrecedente();
-                } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
-                    mostraComandoRilevato('✅ Comando: "Termina"');
-                    terminaIntervista();
+                    aggiornaAnteprimaVisiva(rispostaCorrenteBuffer);
                 }
             } else if (faseCorrente === 'ASK_FILENAME') {
                 if (/^(salta|conferma|va bene|ok|lascia così|così)$/i.test(testo)) {
@@ -425,12 +642,13 @@ function initCommandRecognition() {
         }
 
         if (faseCorrente === 'INTERVIEW' && testoProvvisorio) {
-            document.getElementById('liveTranscriptBox').textContent =
-                (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + testoProvvisorio;
+            const anteprima = (rispostaCorrenteBuffer ? rispostaCorrenteBuffer + " " : "") + testoProvvisorio.trim();
+            aggiornaAnteprimaVisiva(anteprima);
         }
     };
 
     commandRecognition.onend = () => {
+        ultimoResultIndexProcessato = -1;
         if (faseCorrente !== 'IDLE' && commandRecognition) {
             try { commandRecognition.start(); } catch (e) {}
         }
@@ -460,65 +678,62 @@ function mostraComandoRilevato(msg) {
 }
 
 async function iniziaIntervista() {
-    // Sblocco sincrono sintesi vocale
-    if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const unlock = new SpeechSynthesisUtterance(" ");
-        unlock.volume = 0;
-        window.speechSynthesis.speak(unlock);
-    }
-
     audioChunks = [];
-    audioBlobFinale = null;
     annullato = false;
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
+    ultimoTestoProvvisorio = "";
+    ultimoResultIndexProcessato = -1;
 
     try {
-        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         let options = {};
         if (typeof MediaRecorder !== 'undefined') {
             if (MediaRecorder.isTypeSupported('audio/webm')) {
                 options = { mimeType: 'audio/webm' };
+                audioMimeType = 'audio/webm';
                 audioEstensione = 'webm';
             } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
                 options = { mimeType: 'audio/mp4' };
+                audioMimeType = 'audio/mp4';
                 audioEstensione = 'm4a';
             }
-            mediaRecorder = new MediaRecorder(micStream, options);
-            mediaRecorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) audioChunks.push(e.data);
-            };
-            mediaRecorder.onstop = () => {
-                if (micStream) {
-                    micStream.getTracks().forEach(t => t.stop());
-                    micStream = null;
-                }
-                if (!annullato && audioChunks.length > 0) {
-                    audioBlobFinale = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-                }
-            };
-            mediaRecorder.start(1000);
         }
+        mediaRecorder = new MediaRecorder(stream, options);
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (!annullato) {
+                audioBlobFinale = new Blob(audioChunks, { type: audioMimeType });
+                chiediComeRinominareFile();
+            }
+        };
+
+        mediaRecorder.start();
+
+        faseCorrente = 'INTERVIEW';
+        avviaAscoltoComandi();
+
+        document.getElementById('startControls').style.display = 'none';
+        document.getElementById('recordingControls').style.display = 'block';
+        mostraELeggiDomanda();
+
     } catch (err) {
-        console.warn("Registrazione audio non disponibile, procedo con dettatura JSON:", err);
+        alert("Permesso microfono negato o non disponibile: " + err.message);
     }
-
-    faseCorrente = 'INTERVIEW';
-    avviaAscoltoComandi();
-
-    document.getElementById('startControls').style.display = 'none';
-    document.getElementById('recordingControls').style.display = 'block';
-    mostraELeggiDomanda();
 }
 
 function chiediComeRinominareFile() {
     document.getElementById('interviewCard').style.display = 'none';
     document.getElementById('askFilenameCard').style.display = 'block';
 
-    const proposta = nomePronunciatoFile || new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const proposta = nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
     document.getElementById('askFileSuffixInput').value = proposta;
 
     faseCorrente = 'ASK_FILENAME';
@@ -530,15 +745,14 @@ function chiediComeRinominareFile() {
 
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare i file?");
+        const utter = new SpeechSynthesisUtterance("Come vuoi rinominare il file?");
         utter.lang = 'it-IT';
-        const fallback = setTimeout(() => {
+        utter.onend = () => {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
-        }, 2500);
-        utter.onend = () => {
-            clearTimeout(fallback);
+        };
+        utter.onerror = () => {
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
@@ -554,7 +768,7 @@ function confermaNomeFile() {
     assistenteStaParlando = false;
 
     const valInput = document.getElementById('askFileSuffixInput').value;
-    const suffissoFinale = sanitizzaNomeFile(valInput) || nomePronunciatoFile || new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    const suffissoFinale = sanitizzaNomeFile(valInput) || nomePronunciatoFile || new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
     nomePronunciatoFile = suffissoFinale;
 
     document.getElementById('askFilenameCard').style.display = 'none';
@@ -563,7 +777,7 @@ function confermaNomeFile() {
 
     const saveAudioBtn = document.getElementById('saveAudioBtn');
     if (saveAudioBtn) {
-        saveAudioBtn.style.display = audioBlobFinale ? 'flex' : 'none';
+        saveAudioBtn.textContent = `🎵 Salva Registrazione Audio (.${audioEstensione})`;
     }
 
     const payload = costruisciPayloadStrutturato();
@@ -591,6 +805,7 @@ function mostraELeggiDomanda() {
 
     const campoAttuale = DOMANDE[indice].campo;
     rispostaCorrenteBuffer = risposteRaccolte[campoAttuale] || "";
+    ultimoTestoProvvisorio = "";
     document.getElementById('manualFieldOverride').value = rispostaCorrenteBuffer;
     document.getElementById('liveTranscriptBox').innerHTML = rispostaCorrenteBuffer
         ? rispostaCorrenteBuffer
@@ -606,20 +821,12 @@ function mostraELeggiDomanda() {
         const utter = new SpeechSynthesisUtterance(testo);
         utter.lang = 'it-IT';
 
-        const fallback = setTimeout(() => {
-            assistenteStaParlando = false;
-            badge.className = 'status-badge status-listening';
-            badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-        }, 4500);
-
         utter.onend = () => {
-            clearTimeout(fallback);
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
         };
         utter.onerror = () => {
-            clearTimeout(fallback);
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
@@ -650,8 +857,9 @@ function terminaIntervista() {
     assistenteStaParlando = false;
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
+    } else {
+        chiediComeRinominareFile();
     }
-    chiediComeRinominareFile();
 }
 
 function annullaIntervista() {
@@ -660,9 +868,6 @@ function annullaIntervista() {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (mediaRecorder && mediaRecorder.state !== 'inactive') {
         mediaRecorder.stop();
-    }
-    if (micStream) {
-        micStream.getTracks().forEach(t => t.stop());
     }
     location.reload();
 }
@@ -693,16 +898,9 @@ async function salvaDatiJsonSulTelefono() {
 }
 
 async function salvaAudioSulTelefono() {
-    if (!audioBlobFinale && audioChunks.length > 0) {
-        audioBlobFinale = new Blob(audioChunks, { type: 'audio/webm' });
-    }
-    if (!audioBlobFinale) {
-        document.getElementById('saveStatus').textContent = "⚠️ Nessuna registrazione audio disponibile.";
-        return;
-    }
-
+    if (!audioBlobFinale) return;
     const nomeAudio = `${getBaseNomeFile()}.${audioEstensione}`;
-    const fileObj = new File([audioBlobFinale], nomeAudio, { type: audioBlobFinale.type });
+    const fileObj = new File([audioBlobFinale], nomeAudio, { type: audioMimeType });
     const url = URL.createObjectURL(audioBlobFinale);
 
     if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
