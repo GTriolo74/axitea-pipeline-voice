@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#2c3e50">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>Pipeline Vocale Axitea 1.9</title>
+    <title>Pipeline Vocale Axitea 2.0</title>
     <style>
         * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
         body { margin: 0; background: #1a252f; color: #ecf0f1; min-height: 100vh; display: flex; flex-direction: column; }
@@ -109,8 +109,8 @@
 <body>
 
     <header>
-        <h1>🎙️ Pipeline Vocale Axitea 1.9</h1>
-        <span class="badge-offline">REL 1.9</span>
+        <h1>🎙️ Pipeline Vocale Axitea 2.0</h1>
+        <span class="badge-offline">REL 2.0</span>
     </header>
 
     <div class="container">
@@ -133,7 +133,7 @@
                 </button>
                 <div id="testAudioFeedback" style="font-size: 0.82rem; color: #2ecc71; margin: 6px 0; font-weight: 600;"></div>
                 <p style="font-size: 0.78rem; color: #95a5a6; margin-top: 6px;">
-                    Con AirPods o auricolari Bluetooth, attendi che il riquadro microfono diventi verde prima di parlare.
+                    Al primo avvio consenti l'accesso al microfono se richiesto dal browser.
                 </p>
             </div>
 
@@ -229,7 +229,7 @@
 
     </div>
 
-    <footer>Pipeline Vocale Axitea &bull; Release 1.9</footer>
+    <footer>Pipeline Vocale Axitea &bull; Release 2.0</footer>
 
 <script>
 const DOMANDE = [
@@ -263,6 +263,8 @@ let rispostaCorrenteBuffer = "";
 let ultimoTestoProvvisorio = "";
 
 let activeRec = null;
+let micHardwareStream = null;
+let ultimoErroreMic = "";
 let faseCorrente = 'IDLE';
 let assistenteStaParlando = false;
 
@@ -271,6 +273,8 @@ let turnoParacaduteTimer = null;
 let sequenzaTimer = null;
 let riavvioMicTimer = null;
 let sessioneDomandaToken = 0;
+
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function aggiornaStatoMicUI(testo, attivo = false) {
     const el = document.getElementById('micHwStatusText');
@@ -451,6 +455,15 @@ function distruggiIstanzaMic() {
     }
 }
 
+function rilasciaStreamHardware() {
+    if (micHardwareStream) {
+        try {
+            micHardwareStream.getTracks().forEach(t => t.stop());
+        } catch (e) {}
+        micHardwareStream = null;
+    }
+}
+
 function avviaNuovaSessioneMic(tokenRichiesto) {
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
@@ -462,17 +475,18 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
     if (tokenRichiesto !== undefined && tokenRichiesto !== sessioneDomandaToken) return;
 
     distruggiIstanzaMic();
+    ultimoErroreMic = "";
 
     const rec = new SpeechRec();
     rec.lang = 'it-IT';
-    rec.continuous = false;
+    // Su Desktop/Android continuous=true evita la chiusura immediata; su iOS continuous=false è obbligatorio
+    rec.continuous = !isIOS;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
 
     rec.onstart = () => {
         if (assistenteStaParlando || faseCorrente === 'IDLE') return;
         aggiornaStatoMicUI("🎤 MICROFONO ATTIVO — Parla ora!", true);
-        if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
     };
 
     rec.onresult = (event) => {
@@ -544,23 +558,29 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
     };
 
     rec.onerror = (event) => {
+        ultimoErroreMic = event.error || "errore";
         if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-            aggiornaStatoMicUI("❌ Microfono bloccato (Impostazioni Browser)", false);
-        } else if (event.error !== 'aborted') {
-            aggiornaStatoMicUI("🎤 TOCCA QUI PER PARLARE (" + event.error + ")", false);
+            aggiornaStatoMicUI("❌ Permesso microfono negato dal browser", false);
+        } else if (event.error === 'network') {
+            aggiornaStatoMicUI("❌ Errore rete motore vocale (usa campo testo)", false);
+        } else if (event.error !== 'aborted' && event.error !== 'no-speech') {
+            aggiornaStatoMicUI("⚠️ Mic: " + event.error + " — Tocca per riprovare", false);
         }
     };
 
     rec.onend = () => {
         activeRec = null;
         if (faseCorrente !== 'IDLE' && !assistenteStaParlando) {
-            aggiornaStatoMicUI("🎤 TOCCA QUI PER PARLARE DI NUOVO", false);
+            if (ultimoErroreMic && ultimoErroreMic !== 'no-speech' && ultimoErroreMic !== 'aborted') {
+                aggiornaStatoMicUI("⚠️ Mic fermo (" + ultimoErroreMic + ") — Tocca qui", false);
+                return;
+            }
             const tok = sessioneDomandaToken;
             riavvioMicTimer = setTimeout(() => {
                 if (faseCorrente !== 'IDLE' && !assistenteStaParlando && tok === sessioneDomandaToken) {
                     avviaNuovaSessioneMic(tok);
                 }
-            }, 400);
+            }, 350);
         }
     };
 
@@ -572,9 +592,17 @@ function avviaNuovaSessioneMic(tokenRichiesto) {
     }
 }
 
-function attivaMicSuGestoUtente() {
+async function attivaMicSuGestoUtente() {
     pulisciTimerECodaVocale();
     assistenteStaParlando = false;
+    if (!micHardwareStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            micHardwareStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+            aggiornaStatoMicUI("❌ Accesso microfono negato: " + err.name, false);
+            return;
+        }
+    }
     const badge = document.getElementById('statusBadge');
     if (badge) {
         badge.className = 'status-badge status-listening';
@@ -603,6 +631,7 @@ function fermaAscoltoDefinitivo() {
     assistenteStaParlando = false;
     pulisciTimerECodaVocale();
     distruggiIstanzaMic();
+    rilasciaStreamHardware();
 }
 
 function mostraComandoRilevato(msg) {
@@ -613,12 +642,21 @@ function mostraComandoRilevato(msg) {
     }
 }
 
-function iniziaIntervista() {
+async function iniziaIntervista() {
     indice = 0;
     nomePronunciatoFile = "";
     risposteRaccolte = {};
     rispostaCorrenteBuffer = "";
     ultimoTestoProvvisorio = "";
+
+    // Richiede subito l'autorizzazione hardware del microfono dentro il clic utente
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+            micHardwareStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+            aggiornaStatoMicUI("❌ Permesso microfono negato (" + err.name + ")", false);
+        }
+    }
 
     faseCorrente = 'INTERVIEW';
     document.getElementById('startControls').style.display = 'none';
@@ -656,7 +694,7 @@ function chiediComeRinominareFile() {
             badge.className = 'status-badge status-listening';
             badge.textContent = '● PRONUNCIA IL NOME DEL FILE ORA';
             avviaNuovaSessioneMic(tokenCorrente);
-        }, 900);
+        }, 700);
     };
 
     sequenzaTimer = setTimeout(() => {
@@ -674,7 +712,7 @@ function chiediComeRinominareFile() {
         } else {
             avviaAscoltoNome();
         }
-    }, 500);
+    }, 400);
 }
 
 function confermaNomeFile() {
@@ -738,15 +776,14 @@ function mostraELeggiDomanda() {
         turnoAttivato = true;
         if (turnoParacaduteTimer) clearTimeout(turnoParacaduteTimer);
 
-        // 900ms di margine per consentire anche ad AirPods/Bluetooth di commutare profilo audio
         setTimeout(() => {
             if (tokenCorrente !== sessioneDomandaToken) return;
             assistenteStaParlando = false;
             badge.className = 'status-badge status-listening';
             badge.textContent = '● RISPONDI ORA (POI DI\' "SUCCESSIVO")';
-            aggiornaStatoMicUI("🎤 TOCCA QUI SE NON PARTE IN AUTOMATICO", false);
+            aggiornaStatoMicUI("⏳ Avvio microfono...", false);
             avviaNuovaSessioneMic(tokenCorrente);
-        }, 900);
+        }, 700);
     };
 
     sequenzaTimer = setTimeout(() => {
@@ -771,7 +808,7 @@ function mostraELeggiDomanda() {
         } else {
             avviaTurnoUtente();
         }
-    }, 500);
+    }, 400);
 }
 
 function prossimaDomanda() {
