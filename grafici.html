@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Analisi Pipeline - Axitea</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .main-content { padding: 20px; background: #f4f7f6; }
+        .charts-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .chart-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            min-height: 400px;
+        }
+        .filter-section {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+        }
+        select { padding: 8px; border-radius: 5px; border: 1px solid #ddd; min-width: 200px; }
+        h3 { margin-top: 0; color: #2c3e50; font-size: 1.1rem; border-bottom: 2px solid #3498db; display: inline-block; padding-bottom: 5px; }
+        
+        /* Stili per la Tabella PreSales con Raggruppamento */
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .table-presales {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.95rem;
+        }
+        .table-presales th {
+            background-color: #3498db;
+            color: white;
+            text-align: left;
+            padding: 10px;
+            font-weight: 600;
+        }
+        .table-presales td {
+            padding: 10px;
+            border-bottom: 1px solid #e0e0e0;
+            color: #333;
+        }
+        .table-presales tr.stato-header {
+            background-color: #f2f4f4;
+            font-weight: bold;
+        }
+        .table-presales tr:hover {
+            background-color: #f9fbfd;
+        }
+        .text-bold { font-weight: bold; }
+    </style>
+</head>
+<body class="body-dashboard">
+    <div class="dashboard-wrapper">
+        <div class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='axitea_marchio_white.png') }}" alt="Logo" style="width: 70%;">
+                <h3>Pipeline</h3>
+            </div>
+            <nav>
+                <a href="/dashboard">➕ Nuovo Inserimento</a>
+                <a href="/elenco">📋 Elenco Pipeline</a>
+                <a href="/grafici" class="active">📊 Analisi Grafica</a>
+            </nav>
+        </div>
+
+        <div class="main-content">
+            <h2>Dashboard Statistiche</h2>
+
+            <div class="filter-section">
+                <div>
+                    <label><strong>Filtra per PreSales:</strong></label>
+                    <select id="selectPreSales" onchange="aggiornaGrafici()">
+                        <option value="TUTTI">Tutti i PreSales Attivi</option>
+                        {% for nome in lista_presales %}
+                            <option value="{{ nome }}">{{ nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <p style="margin: 0; color: #666; font-size: 0.9rem;">I grafici 2 e 3 mostrano solo record "Aperti".</p>
+            </div>
+
+            <!-- Box Tabella Riepilogo PreSales Selezionato con Group By Confidenza -->
+            <div class="summary-card">
+                <h3 id="titolo-box-tabella">Valori Correnti: Tutti i PreSales Attivi</h3>
+                <table class="table-presales">
+                    <thead>
+                        <tr>
+                            <th>Stato</th>
+                            <th>Confidenza (%)</th>
+                            <th>Quantità Record</th>
+                            <th>Valore Totale Canone (€)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpo-tabella-presales">
+                        <!-- I dati verranno inseriti dinamicamente dal JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="charts-container">
+                <div class="chart-card">
+                    <h3>1. Stato Opportunità (Aperti vs Chiusi)</h3>
+                    <canvas id="chartStato"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>2. Opportunità Aperte per Confidenza</h3>
+                    <canvas id="chartConfidenza"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>3. Volume Canone per Servizio (€)</h3>
+                    <canvas id="chartServizio"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>4. Valore Canone per Confidenza (€)</h3>
+                    <canvas id="chartConfidenzaValore"></canvas>
+                </div>
+                <div class="chart-card" style="position: relative; height: 450px;"> 
+                    <h3>5. Valore Canone per Confidenza e Servizio (€)</h3>
+                    <div style="height: 350px; width: 100%;">
+                        <canvas id="chartConfidenzaServizio"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Recupero dati da Flask
+    const datiGrezzi = {{ pipeline_json | safe }};
+    let chart1, chart2, chart3, chart4, chart5 ;
+
+    function aggiornaGrafici() { 
+        const psScelto = document.getElementById('selectPreSales').value;
+
+        // Filtro globale
+        const datiFiltrati = psScelto === "TUTTI" 
+            ? datiGrezzi 
+            : datiGrezzi.filter(d => d.PreSales === psScelto);
+
+        // Subset per record aperti
+        const aperti = datiFiltrati.filter(d => d.Stato === "Aperto");
+
+        // Aggiorna Box Tabella Valori PreSales (con raggruppamento per Confidenza)
+        aggiornaTabellaPreSales(datiFiltrati, psScelto);
+
+        // Esegui i rendering dei grafici
+        renderChartStato(datiFiltrati);
+        renderChartConfidenza(aperti);
+        renderChartServizio(aperti);
+        renderChartConfidenzaValore(aperti);
+        renderChartConfidenzaServizio(aperti);
+    }
+
+    // FUNZIONE AGGIORNATA: Crea un Group By innestato per Stato e Confidenza
+    function aggiornaTabellaPreSales(data, psScelto) {
+        const titoloBox = document.getElementById('titolo-box-tabella');
+        const tbody = document.getElementById('corpo-tabella-presales');
+        
+        // Aggiorna il titolo del box
+        titoloBox.textContent = psScelto === "TUTTI" 
+            ? "Dettaglio Confidenza: Tutti i PreSales Attivi" 
+            : `Dettaglio Confidenza PreSales: ${psScelto}`;
+
+        // Struttura dati temporanea per il group by
+        const raggruppamento = {
+            "Aperto": {},
+            "Chiuso": {}
+        };
+
+        let macroTotaleRecord = 0;
+        let macroTotaleCanone = 0;
+
+        // Costruzione del raggruppamento
+        data.forEach(d => {
+            const stato = d.Stato;
+            // Gestiamo variazioni o valori non impostati
+            if (stato === "Aperto" || stato === "Chiuso") {
+                const confidenza = d.Confidenza !== undefined && d.Confidenza !== null ? d.Confidenza : "N.D.";
+                
+                if (!raggruppamento[stato][confidenza]) {
+                    raggruppamento[stato][confidenza] = { qta: 0, canone: 0 };
+                }
+                
+                raggruppamento[stato][confidenza].qta++;
+                raggruppamento[stato][confidenza].canone += (d.TotaleCanone || 0);
+
+                macroTotaleRecord++;
+                macroTotaleCanone += (d.TotaleCanone || 0);
+            }
+        });
+
+        const formatEuro = (valore) => valore.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+        let htmlContent = "";
+
+        // Generazione righe per lo STATO APERTO
+        const confAperteOrdinate = Object.keys(raggruppamento["Aperto"]).sort((a, b) => parseInt(a) - parseInt(b));
+        if (confAperteOrdinate.length > 0) {
+            htmlContent += `<tr class="stato-header" style="color: #3498db;"><td colspan="4">STATO: APERTO</td></tr>`;
+            confAperteOrdinate.forEach(conf => {
+                const info = raggruppamento["Aperto"][conf];
+                htmlContent += `
+                    <tr>
+                        <td></td>
+                        <td class="text-bold">${conf}%</td>
+                        <td>${info.qta}</td>
+                        <td>${formatEuro(info.canone)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Generazione righe per lo STATO CHIUSO
+        const confChiuseOrdinate = Object.keys(raggruppamento["Chiuso"]).sort((a, b) => parseInt(a) - parseInt(b));
+        if (confChiuseOrdinate.length > 0) {
+            htmlContent += `<tr class="stato-header" style="color: #95a5a6;"><td colspan="4">STATO: CHIUSO</td></tr>`;
+            confChiuseOrdinate.forEach(conf => {
+                const info = raggruppamento["Chiuso"][conf];
+                htmlContent += `
+                    <tr>
+                        <td></td>
+                        <td class="text-bold">${conf}%</td>
+                        <td>${info.qta}</td>
+                        <td>${formatEuro(info.canone)}</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // Se non ci sono record per la selezione attuale
+        if (macroTotaleRecord === 0) {
+            htmlContent = `<tr><td colspan="4" style="text-align: center; color: #666; padding: 20px;">Nessun record trovato per la selezione attuale.</td></tr>`;
+        } else {
+            // Riga finale del macro totale complessivo
+            htmlContent += `
+                <tr style="background-color: #eaedd0; font-weight: bold; border-top: 2px solid #2c3e50;">
+                    <td colspan="2">TOTALE COMPLESSIVO</td>
+                    <td>${macroTotaleRecord}</td>
+                    <td>${formatEuro(macroTotaleCanone)}</td>
+                </tr>
+            `;
+        }
+
+        tbody.innerHTML = htmlContent;
+    }
+
+    function renderChartStato(data) {
+        const stats = { 
+            "Aperto": { qta: 0, canone: 0 }, 
+            "Chiuso": { qta: 0, canone: 0 } 
+        };
+
+        data.forEach(d => { 
+            if(stats[d.Stato] !== undefined) {
+                stats[d.Stato].qta++; 
+                stats[d.Stato].canone += (d.TotaleCanone || 0);
+            }
+        });
+
+        const labelsPersonalizzate = Object.keys(stats).map(stato => {
+            const qta = stats[stato].qta;
+            const totale = stats[stato].canone.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+            return `${stato}: ${qta} Rec. (${totale})`;
+        });
+
+        const valoriConteggio = Object.keys(stats).map(stato => stats[stato].qta);
+
+        if (chart1) chart1.destroy();
+        
+        chart1 = new Chart(document.getElementById('chartStato'), {
+            type: 'pie',
+            data: {
+                labels: labelsPersonalizzate,
+                datasets: [{
+                    data: valoriConteggio,
+                    backgroundColor: ['#3498db', '#95a5a6'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: { size: 12 }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const stato = Object.keys(stats)[context.dataIndex];
+                                const qta = stats[stato].qta;
+                                const totale = stats[stato].canone.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
+                                return ` ${stato}: ${qta} Record - Totale: ${totale}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderChartConfidenza(data) {
+        const confMap = {};
+        data.forEach(d => {
+            const label = d.Confidenza + "%";
+            confMap[label] = (confMap[label] || 0) + 1;
+        });
+
+        const labelsSorted = Object.keys(confMap).sort((a, b) => parseInt(a) - parseInt(b));
+        const valuesSorted = labelsSorted.map(l => confMap[l]);
+
+        if (chart2) chart2.destroy();
+        chart2 = new Chart(document.getElementById('chartConfidenza'), {
+            type: 'bar',
+            data: {
+                labels: labelsSorted,
+                datasets: [{
+                    label: 'Quantità Record',
+                    data: valuesSorted,
+                    backgroundColor: '#2ecc71'
+                }]
+            },
+            options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+    }
+
+    function renderChartServizio(data) {
+        const servMap = {};
+        data.forEach(d => {
+            servMap[d.DigitalService] = (servMap[d.DigitalService] || 0) + d.TotaleCanone;
+        });
+
+        const colors = [
+            '#3498db', '#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6', 
+            '#1abc9c', '#e67e22', '#34495e', '#d35400', '#c0392b', 
+            '#27ae60', '#2980b9', '#8e44ad', '#16a085', '#7f8c8d'
+        ];
+
+        let listaOrdinata = Object.keys(servMap).map(servizio => ({
+            label: servizio,
+            valore: servMap[servizio]
+        }));
+
+        listaOrdinata.sort((a, b) => b.valore - a.valore);
+
+        const labelsSorted = listaOrdinata.map(item => item.label);
+        const valuesSorted = listaOrdinata.map(item => item.valore);
+
+        if (chart3) chart3.destroy();
+
+        const chartHeight = Math.max(400, labelsSorted.length * 35);
+        document.getElementById('chartServizio').parentElement.style.height = chartHeight + "px";
+
+        chart3 = new Chart(document.getElementById('chartServizio'), {
+            type: 'bar',
+            data: {
+                labels: labelsSorted,
+                datasets: [{
+                    label: 'Totale Canone (€)',
+                    data: valuesSorted,
+                    backgroundColor: colors.slice(0, labelsSorted.length),
+                    borderWidth: 1
+                }]
+            },
+            options: { 
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        ticks: {
+                            autoSkip: false,
+                            font: { size: 11 }
+                        }
+                    },
+                    x: {
+                        beginAtZero: true,
+                        ticks: { callback: (value) => value.toLocaleString() + ' €' }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+
+    function renderChartConfidenzaValore(data) {
+        const confValMap = {};
+        data.forEach(d => {
+            const label = d.Confidenza + "%";
+            confValMap[label] = (confValMap[label] || 0) + d.TotaleCanone;
+        });
+
+        const labelsSorted = Object.keys(confValMap).sort((a, b) => parseInt(a) - parseInt(b));
+        const valuesSorted = labelsSorted.map(l => confValMap[l]);
+
+        if (chart4) chart4.destroy();
+        chart4 = new Chart(document.getElementById('chartConfidenzaValore'), {
+            type: 'bar',
+            data: {
+                labels: labelsSorted,
+                datasets: [{
+                    label: 'Valore Canone (€)',
+                    data: valuesSorted,
+                    backgroundColor: '#e67e22'
+                }]
+            },
+            options: { 
+                scales: { 
+                    y: { 
+                        beginAtZero: true,
+                        ticks: { callback: (value) => value.toLocaleString() + ' €' } 
+                    } 
+                } 
+            }
+        });
+    }
+
+    function renderChartConfidenzaServizio(data) {
+        const allConf = [...new Set(data.map(d => d.Confidenza + "%"))].sort((a, b) => parseInt(a) - parseInt(b));
+        const allServices = [...new Set(data.map(d => d.DigitalService))].sort();
+
+        const datasets = allServices.map((service, index) => {
+            const colors = [
+                '#3498db', '#e74c3c', '#2ecc71', '#f1c40f', '#9b59b6', 
+                '#1abc9c', '#e67e22', '#34495e', '#d35400', '#c0392b', 
+                '#27ae60', '#2980b9', '#8e44ad', '#16a085', '#7f8c8d'
+            ];
+            return {
+                label: service,
+                data: allConf.map(confLabel => {
+                    return data
+                        .filter(d => (d.Confidenza + "%") === confLabel && d.DigitalService === service)
+                        .reduce((sum, current) => sum + current.TotaleCanone, 0);
+                }),
+                backgroundColor: colors[index % colors.length]
+            };
+        });
+
+        if (chart5) chart5.destroy();
+        chart5 = new Chart(document.getElementById('chartConfidenzaServizio'), {
+            type: 'bar',
+            data: {
+                labels: allConf,
+                datasets: datasets
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { stacked: true },
+                    y: { 
+                        stacked: true,
+                        beginAtZero: true,
+                        ticks: { callback: (value) => value.toLocaleString() + ' €' }
+                    }
+                },
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) label += ': ';
+                                if (context.parsed.y !== null) label += context.parsed.y.toLocaleString() + ' €';
+                                return label;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Avvio automatico al caricamento
+    document.addEventListener('DOMContentLoaded', aggiornaGrafici);
+</script>
+</body>
+</html>

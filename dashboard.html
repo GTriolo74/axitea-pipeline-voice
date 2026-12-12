@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inserimento Dati - Axitea</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        .dashboard-container {
+            padding: 15px 25px !important;
+            margin-top: 0 !important;
+        }
+
+        .dashboard-container h2 {
+            margin-top: 0;
+            margin-bottom: 5px;
+            font-size: 1.4rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .input-group {
+            margin-bottom: 0 !important;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 3px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .input-group input, .input-group select {
+            width: 100%;
+            padding: 6px 10px !important;
+            font-size: 0.85rem !important;
+            box-sizing: border-box;
+        }
+
+        .full-width { grid-column: span 4; }
+        .double-width { grid-column: span 2; }
+
+        .btn-submit {
+            margin-top: 10px;
+            padding: 10px !important;
+            font-size: 1rem;
+        }
+
+        textarea {
+            min-height: 50px !important;
+        }
+
+        .tooltip-container {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+
+        .tooltip-text {
+            visibility: hidden;
+            width: 220px;
+            background-color: #34495e;
+            color: #fff;
+            text-align: left;
+            border-radius: 6px;
+            padding: 10px;
+            position: absolute;
+            z-index: 1001;
+            bottom: 125%; 
+            left: 0;
+            margin-left: 0;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 0.75rem;
+            font-weight: normal;
+            line-height: 1.4;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .tooltip-text::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 15px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #34495e transparent transparent transparent;
+        }
+
+        .tooltip-container:hover .tooltip-text {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .voice-assistant-bar {
+            background: #eef6fc;
+            border: 1px solid #3498db;
+            border-radius: 8px;
+            padding: 10px 15px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .btn-voice {
+            padding: 7px 12px;
+            border-radius: 5px;
+            border: none;
+            color: white;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .live-interview-box {
+            display: none;
+            background: #fff8e7;
+            border: 1px solid #f39c12;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body class="body-dashboard">
+
+    <div class="dashboard-wrapper">
+        
+        <div class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='axitea_marchio_white.png') }}" alt="Logo" style="width: 70%; margin-bottom: 10px;">
+                <h3>Pipeline</h3>
+            </div>
+            <nav>
+                <a href="/dashboard" class="active">➕ Nuovo Inserimento</a>
+                <a href="/intervista_mobile">📱 Intervista Mobile</a>
+                <a href="/elenco">📋 Elenco Pipeline</a>
+                <a href="/grafici">📊 Analisi Grafica</a>
+            </nav>
+            <div class="sidebar-footer">
+                <p>Utente: {{ session['nome_utente'] }}</p>
+                <a href="/logout" class="logout-link">🚪 Esci</a>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="dashboard-container">
+                <h2>Inserimento PipeLine</h2>
+                <hr>
+
+                <!-- BARRA ASSISTENTE VOCALE -->
+                <div class="voice-assistant-bar">
+                    <div>
+                        <strong style="color: #2c3e50; font-size: 0.92rem;">🎙️ Gestione File Dati & Audio</strong>
+                        <p style="margin: 2px 0 0 0; font-size: 0.78rem; color: #555;">
+                            Carica il file <code>.json</code> (e/o <code>.webm</code>) senza AI oppure estrai i campi dall'audio tramite AI.
+                        </p>
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <label for="inputAudioSenzaAI" class="btn-voice" style="background: #2980b9; margin: 0;">
+                            📎 Carica Dati / Audio (Senza AI)
+                        </label>
+                        <input type="file" id="inputAudioSenzaAI" accept=".json,audio/*,.webm,.mp3,.m4a,.wav,.ogg" multiple style="display: none;" onchange="caricaAudioSenzaAI(this)">
+
+                        <label for="inputAudioRisposte" class="btn-voice" style="background: #27ae60; margin: 0;">
+                            🤖 Estrai Dati da Audio (AI)
+                        </label>
+                        <input type="file" id="inputAudioRisposte" accept="audio/*,.webm,.mp3,.m4a,.wav,.ogg" style="display: none;" onchange="inviaAudioRisposte(this)">
+
+                        <button type="button" onclick="avviaIntervistaLive()" class="btn-voice" style="background: #e67e22;">
+                            🎙️ Intervista Live
+                        </button>
+
+                        <a href="/scarica_traccia_audio" class="btn-voice" style="background: #2c3e50;">
+                            ⬇️ Scarica Traccia Domande (.mp3)
+                        </a>
+
+                        <a id="btnSalvaAudioLocale" class="btn-voice" style="background: #34495e; display: none;">
+                            💾 Scarica Audio Registrato (.webm)
+                        </a>
+                    </div>
+                    <div id="statoAnalisiAudio" style="width: 100%; font-size: 0.82rem; font-weight: bold;"></div>
+                </div>
+
+                <!-- BOX INTERVISTA GUIDATA IN DIRETTA -->
+                <div id="liveInterviewBox" class="live-interview-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <div>
+                            <span style="background: #e74c3c; color: white; padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold;">● REC IN CORSO</span>
+                            <strong id="testoDomandaCorrente" style="margin-left: 8px; color: #2c3e50; font-size: 0.95rem;"></strong>
+                            <div style="font-size: 0.75rem; color: #7f8c8d; margin-top: 4px;">
+                                Comandi vocali: pronuncia <b>"Successivo"</b>, <b>"Precedente"</b> o <b>"Termina"</b>.
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button type="button" onclick="domandaPrecedenteLive()" class="btn-voice" style="background: #7f8c8d;">
+                                ⏮️ Precedente
+                            </button>
+                            <button type="button" onclick="prossimaDomandaLive()" class="btn-voice" style="background: #3498db;">
+                                ⏭️ Successivo
+                            </button>
+                            <button type="button" onclick="terminaIntervistaLive()" class="btn-voice" style="background: #27ae60;">
+                                ✅ Termina e Compila
+                            </button>
+                            <button type="button" onclick="annullaIntervistaLive()" class="btn-voice" style="background: #95a5a6;">
+                                ✖ Annulla
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <form action="/salva_dati" method="post" enctype="multipart/form-data">
+                    
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label>Codice Cliente</label>
+                            <input type="text" id="codiceCliente" name="codiceCliente" placeholder="0011020683" required>
+                        </div>
+                        <div class="double-width">
+                            <div class="input-group">
+                                <label>Nome Prospect</label>
+                                <input type="text" id="nomeProspect" name="nomeProspect" placeholder="Rossi Group Spa" required>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label>Sito Web</label>
+                            <input type="text" name="SitoWeb" placeholder="www.azienda.it">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="double-width">
+                            <div class="input-group">
+                                <label>Indirizzo Prospect</label>
+                                <input type="text" id="Indirizzo_Prospect" name="Indirizzo_Prospect" placeholder="Via Roma 25..." required>
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label>Referente</label>
+                            <input type="text" name="Referente" placeholder="Paolo Rossi">
+                        </div>
+                        <div class="input-group">
+                            <label>Ruolo</label>
+                            <input type="text" name="Ruolo" placeholder="IT Manager">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label>Sales</label>
+                            <input type="text" id="Sales" name="Sales" placeholder="Paolo Rossi" required>
+                        </div>
+                        <div class="input-group">
+                            <label>PreSales</label>
+                            <input type="text" id="PreSales" name="PreSales" value="{{ session['nome_utente'] }}" placeholder="Franco Neri" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Telefono</label>
+                            <input type="text" name="Telefono" placeholder="348...">
+                        </div>
+                        <div class="input-group">
+                            <div class="tooltip-container">
+                                <label>Confidenza (%) ℹ️</label>
+                                <span class="tooltip-text">
+                                    Inserisci la probabilità di chiusura: <br>
+                                    <b>10%</b>: In trattativa<br>
+                                    <b>30%</b>: Offerta Inviata <br>
+                                    <b>50%</b>: offerta al vaglio cliente <br>
+                                    <b>70%</b>: Accettata, in attesa ricezione <br>
+                                    <b>100%</b>: In chiusura
+                                </span>
+                            </div>
+                            <input type="number" name="Confidenza" step="10" placeholder="10" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label for="Servizio">Servizio:</label>
+                            <select name="Servizio" id="Servizio" class="form-control" required>
+                                <option value="" disabled selected>Seleziona un servizio...</option>
+                                <option value="AIVS">AIVS</option>
+                                <option value="AIVP">AIVP</option>
+                                <option value="Anti-intrusione">Anti-intrusione</option>
+                                <option value="AI-Video">AI-Video</option>
+                                <option value="Anti-Incendio">Anti-incendio</option>
+                                <option value="Consulting">Consulting</option>
+                                <option value="Controllo-Accessi">Controllo-Accessi</option>
+                                <option value="Cyber">Cyber</option>
+                                <option value="Foto-Allarme">Foto-Allarme</option>
+                                <option value="Manutenzione">Manutenzione</option>
+                                <option value="Psim">Psim</option>
+                                <option value="Satellite">Satellite</option>
+                                <option value="Trasformazione">Trasformazione</option>
+                                <option value="Video-Sorveglianza">Video-Sorveglianza</option>
+                                <option value="Video-Termiche">Video-Termiche</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>Tipo Servizio</label>
+                            <input type="text" name="Tipo_Servizio" placeholder="EDR Monitoring">
+                        </div>
+                        <div class="input-group">
+                            <label>Delta Canone</label>
+                            <input type="number" step="0.01" name="Canone" placeholder="0">
+                        </div>
+                        <div class="input-group">
+                            <label>Canone Totale</label>
+                            <input type="number" step="0.01" name="CanoneTotale" placeholder="0">
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="input-group">
+                            <label>Vendita UT</label>
+                            <input type="number" step="0.01" name="ValoreVenditaUT" placeholder="0">
+                        </div>
+                        <div class="input-group">
+                            <label>Data apertura</label>
+                            <input type="date" name="data_inizio" required>
+                        </div>
+                        <div class="input-group">
+                            <label>Data chiusura</label>
+                            <input type="date" name="data_fine">
+                        </div>
+                        <div class="input-group">
+                            <label>Allega Doc / Audio</label>
+                            <input type="file" id="allegato_file" name="allegato_file" style="padding: 3px !important;">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="Note">Note:</label>
+                        <div style="position: relative;">
+                            <textarea name="Note" id="Note" class="form-control" rows="3"></textarea>
+                            <button type="button" onclick="startDictation('Note')" 
+                                    style="position: absolute; right: 10px; top: 10px; border: none; background: transparent; cursor: pointer;" 
+                                    title="Dettatura vocale singola">
+                                🎤
+                            </button>
+                        </div>
+                    </div>
+                         
+                    <button type="submit" class="btn-submit">💾 Invia e Salva Pipeline</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+<script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+<script>
+const DOMANDE_INTERVISTA = {{ domande_vocale | default([]) | tojson | safe }};
+let mediaRecorder = null;
+let audioChunks = [];
+let indiceDomanda = 0;
+let annullato = false;
+let commandRecDesktop = null;
+let intervistaAttiva = false;
+let voceAssistenteAttiva = false;
+
+function isValoreValido(val) {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim();
+    if (str === "") return false;
+    const nonValidi = ["null", "none", "n.d.", "nd", "n/a", "nessuno", "non assegnato", "non specificato"];
+    return !nonValidi.includes(str.toLowerCase());
+}
+
+// --- 0. CARICAMENTO FILE DATI (.JSON) E/O AUDIO SENZA ALCUN INTERVENTO AI ---
+function caricaAudioSenzaAI(input) {
+    if (!input.files || input.files.length === 0) return;
+
+    const statoSpan = document.getElementById('statoAnalisiAudio');
+    let fileJson = null;
+    let fileAudio = null;
+
+    for (const f of input.files) {
+        if (f.name.toLowerCase().endsWith('.json')) fileJson = f;
+        else fileAudio = f;
+    }
+
+    // 1. Se presente un file audio, lo allega al form
+    if (fileAudio) {
+        const targetInput = document.getElementById('allegato_file');
+        if (targetInput) {
+            const dt = new DataTransfer();
+            dt.items.add(fileAudio);
+            targetInput.files = dt.files;
+            targetInput.style.backgroundColor = "#ebf5fb";
+            targetInput.style.borderColor = "#2980b9";
+        }
+    }
+
+    // 2. Se presente il file .json generato dall'app mobile, popola tutti i campi senza AI
+    if (fileJson) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const dati = JSON.parse(e.target.result);
+                let campiCompilati = 0;
+
+                for (const [chiave, valore] of Object.entries(dati)) {
+                    if (isValoreValido(valore)) {
+                        const elemento = document.querySelector(`[name="${chiave}"]`);
+                        if (elemento) {
+                            elemento.value = String(valore).trim();
+                            elemento.style.backgroundColor = "#ebf5fb";
+                            elemento.style.borderColor = "#2980b9";
+                            campiCompilati++;
+                        }
+                    }
+                }
+
+                const valPreSales = dati.PreSales || dati["Pre-Sales"] || dati["pre_sales"];
+                if (isValoreValido(valPreSales)) {
+                    const elPreSales = document.querySelector('[name="PreSales"]');
+                    if (elPreSales) {
+                        elPreSales.value = String(valPreSales).trim();
+                        elPreSales.style.backgroundColor = "#ebf5fb";
+                        elPreSales.style.borderColor = "#2980b9";
+                    }
+                }
+
+                const valSales = dati.Sales || dati["sales"];
+                if (isValoreValido(valSales)) {
+                    const elSales = document.querySelector('[name="Sales"]');
+                    if (elSales) {
+                        elSales.value = String(valSales).trim();
+                        elSales.style.backgroundColor = "#ebf5fb";
+                        elSales.style.borderColor = "#2980b9";
+                    }
+                }
+
+                const dataInizio = document.querySelector('[name="data_inizio"]');
+                if (dataInizio && !dataInizio.value) {
+                    dataInizio.value = new Date().toISOString().split('T')[0];
+                }
+
+                if (isValoreValido(dati.codiceCliente)) {
+                    document.getElementById('codiceCliente').dispatchEvent(new Event('blur'));
+                } else if (isValoreValido(dati.nomeProspect)) {
+                    document.getElementById('nomeProspect').dispatchEvent(new Event('blur'));
+                }
+
+                statoSpan.style.color = "#2980b9";
+                let msg = `✅ Compilati <b>${campiCompilati}</b> campi da <i>${fileJson.name}</i> senza AI!`;
+                if (fileAudio) {
+                    const audioUrl = URL.createObjectURL(fileAudio);
+                    msg += ` Allegato anche <i>${fileAudio.name}</i>.<br><audio controls src="${audioUrl}" style="margin-top:6px; height:32px; width:100%; max-width:420px;"></audio>`;
+                }
+                statoSpan.innerHTML = msg;
+            } catch (err) {
+                statoSpan.style.color = "#e74c3c";
+                statoSpan.textContent = "❌ Errore lettura file JSON: " + err.message;
+            }
+        };
+        reader.readAsText(fileJson);
+    } else if (fileAudio) {
+        const dataInizio = document.querySelector('[name="data_inizio"]');
+        if (dataInizio && !dataInizio.value) {
+            dataInizio.value = new Date().toISOString().split('T')[0];
+        }
+        const audioUrl = URL.createObjectURL(fileAudio);
+        statoSpan.style.color = "#2980b9";
+        statoSpan.innerHTML = `📎 File audio <b>${fileAudio.name}</b> allegato senza AI. Per la compilazione automatica seleziona il file <code>.json</code>.` +
+            `<br><audio controls src="${audioUrl}" style="margin-top:6px; height:32px; width:100%; max-width:420px;"></audio>`;
+    }
+
+    input.value = "";
+}
+
+// --- 1. GESTIONE UPLOAD FILE AUDIO CON AI ---
+function inviaAudioRisposte(input) {
+    if (!input.files || input.files.length === 0) return;
+    const file = input.files[0];
+    elaboraBlobAudio(file, file.name);
+    input.value = "";
+}
+
+function elaboraBlobAudio(fileOBlob, nomeFile) {
+    const statoSpan = document.getElementById('statoAnalisiAudio');
+    statoSpan.style.color = "#e67e22";
+    statoSpan.innerHTML = `⏳ Analisi del file <b>${nomeFile}</b> in corso con AI...`;
+
+    const formData = new FormData();
+    formData.append("audio_risposte", fileOBlob, nomeFile);
+
+    fetch('/analizza_audio', {
+        method: 'POST',
+        body: formData
+    })
+    .then(res => res.json())
+    .then(risposta => {
+        if (!risposta.success) {
+            statoSpan.style.color = "#e74c3c";
+            statoSpan.textContent = "❌ Errore: " + risposta.error;
+            return;
+        }
+
+        const dati = risposta.dati;
+        let campiCompilati = 0;
+
+        for (const [chiave, valore] of Object.entries(dati)) {
+            if (chiave === "trascrizione_grezza") continue;
+            if (isValoreValido(valore)) {
+                const elemento = document.querySelector(`[name="${chiave}"]`);
+                if (elemento) {
+                    elemento.value = String(valore).trim();
+                    elemento.style.backgroundColor = "#e8f8f5";
+                    elemento.style.borderColor = "#2ecc71";
+                    campiCompilati++;
+                }
+            }
+        }
+
+        const valPreSales = dati.PreSales || dati["Pre-Sales"] || dati["pre_sales"];
+        if (isValoreValido(valPreSales)) {
+            const elPreSales = document.querySelector('[name="PreSales"]');
+            if (elPreSales) {
+                elPreSales.value = String(valPreSales).trim();
+                elPreSales.style.backgroundColor = "#e8f8f5";
+                elPreSales.style.borderColor = "#2ecc71";
+            }
+        }
+
+        const valSales = dati.Sales || dati["sales"];
+        if (isValoreValido(valSales)) {
+            const elSales = document.querySelector('[name="Sales"]');
+            if (elSales) {
+                elSales.value = String(valSales).trim();
+                elSales.style.backgroundColor = "#e8f8f5";
+                elSales.style.borderColor = "#2ecc71";
+            }
+        }
+
+        const dataInizio = document.querySelector('[name="data_inizio"]');
+        if (dataInizio && !dataInizio.value) {
+            dataInizio.value = new Date().toISOString().split('T')[0];
+        }
+
+        if (isValoreValido(dati.codiceCliente)) {
+            document.getElementById('codiceCliente').dispatchEvent(new Event('blur'));
+        } else if (isValoreValido(dati.nomeProspect)) {
+            document.getElementById('nomeProspect').dispatchEvent(new Event('blur'));
+        }
+
+        statoSpan.style.color = "#27ae60";
+        statoSpan.innerHTML = `✅ Compilati <b>${campiCompilati}</b> campi da <i>${nomeFile}</i>!<br>` +
+            `<small style="color:#555; font-weight:normal;">🗣️ Trascrizione rilevata: "${dati.trascrizione_grezza || 'Nessun parlato rilevato'}"</small>`;
+    })
+    .catch(err => {
+        console.error(err);
+        statoSpan.style.color = "#e74c3c";
+        statoSpan.textContent = "❌ Errore di comunicazione col server.";
+    });
+}
+
+// --- 2. COMANDI VOCALI ("SUCCESSIVO", "PRECEDENTE", "TERMINA") ---
+function avviaComandiDesktop() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    commandRecDesktop = new SpeechRec();
+    commandRecDesktop.lang = 'it-IT';
+    commandRecDesktop.continuous = true;
+    commandRecDesktop.interimResults = false;
+
+    commandRecDesktop.onresult = (event) => {
+        if (!intervistaAttiva || voceAssistenteAttiva) return;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (!event.results[i].isFinal) continue;
+            const testo = event.results[i][0].transcript.toLowerCase().trim();
+            if (/\bsuccessiv[oa]\b|\bavanti\b/.test(testo)) {
+                prossimaDomandaLive();
+            } else if (/\bprecedente\b|\bindietro\b/.test(testo)) {
+                domandaPrecedenteLive();
+            } else if (/\btermina\b|\bfine intervista\b/.test(testo)) {
+                terminaIntervistaLive();
+            }
+        }
+    };
+
+    commandRecDesktop.onend = () => {
+        if (intervistaAttiva) {
+            try { commandRecDesktop.start(); } catch (e) {}
+        }
+    };
+
+    try { commandRecDesktop.start(); } catch (e) {}
+}
+
+function fermaComandiDesktop() {
+    intervistaAttiva = false;
+    if (commandRecDesktop) {
+        try { commandRecDesktop.stop(); } catch (e) {}
+    }
+}
+
+// --- 3. INTERVISTA GUIDATA IN DIRETTA ---
+async function avviaIntervistaLive() {
+    if (!DOMANDE_INTERVISTA || DOMANDE_INTERVISTA.length === 0) {
+        alert("Nessuna domanda configurata per l'intervista.");
+        return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Il tuo browser non supporta la registrazione microfono.");
+        return;
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        annullato = false;
+        indiceDomanda = 0;
+
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+            stream.getTracks().forEach(track => track.stop());
+            document.getElementById('liveInterviewBox').style.display = 'none';
+            window.speechSynthesis.cancel();
+            voceAssistenteAttiva = false;
+            fermaComandiDesktop();
+
+            if (!annullato && audioChunks.length > 0) {
+                const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                const ts = new Date().toISOString().slice(0,16).replace(/[:T]/g, '-');
+                const nomeFile = `PuzzlePipeline_${ts}.webm`;
+
+                const dlBtn = document.getElementById('btnSalvaAudioLocale');
+                dlBtn.href = URL.createObjectURL(audioBlob);
+                dlBtn.download = nomeFile;
+                dlBtn.style.display = 'inline-flex';
+
+                elaboraBlobAudio(audioBlob, nomeFile);
+            }
+        };
+
+        mediaRecorder.start();
+        intervistaAttiva = true;
+        avviaComandiDesktop();
+        document.getElementById('liveInterviewBox').style.display = 'block';
+        leggiDomandaCorrente();
+
+    } catch (err) {
+        alert("Impossibile accedere al microfono: " + err.message);
+    }
+}
+
+function leggiDomandaCorrente() {
+    if (indiceDomanda >= DOMANDE_INTERVISTA.length) {
+        terminaIntervistaLive();
+        return;
+    }
+
+    const testo = DOMANDE_INTERVISTA[indiceDomanda].domanda;
+    document.getElementById('testoDomandaCorrente').textContent = testo;
+
+    voceAssistenteAttiva = true;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(testo);
+    utterance.lang = 'it-IT';
+    utterance.onend = () => { voceAssistenteAttiva = false; };
+    utterance.onerror = () => { voceAssistenteAttiva = false; };
+    window.speechSynthesis.speak(utterance);
+}
+
+function prossimaDomandaLive() {
+    indiceDomanda++;
+    leggiDomandaCorrente();
+}
+
+function domandaPrecedenteLive() {
+    if (indiceDomanda > 0) indiceDomanda--;
+    leggiDomandaCorrente();
+}
+
+function terminaIntervistaLive() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+}
+
+function annullaIntervistaLive() {
+    annullato = true;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+    }
+}
+
+// --- 4. DETTATURA RAPIDA SUL CAMPO NOTE ---
+function startDictation(idCampo) {
+    if (window.hasOwnProperty('webkitSpeechRecognition') || window.hasOwnProperty('speechRecognition')) {
+        var recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.lang = "it-IT";
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        const targetTextarea = document.getElementById(idCampo);
+        const originalPlaceholder = targetTextarea.placeholder;
+        targetTextarea.placeholder = "🔴 Registrazione continua attiva... clicca fuori per fermare";
+        targetTextarea.style.borderColor = "#e74c3c";
+
+        recognition.onresult = function(e) {
+            for (let i = e.resultIndex; i < e.results.length; ++i) {
+                if (e.results[i].isFinal) {
+                    targetTextarea.value += (targetTextarea.value.length > 0 ? " " : "") + e.results[i][0].transcript;
+                }
+            }
+        };
+
+        recognition.onend = function() {
+            targetTextarea.placeholder = originalPlaceholder;
+            targetTextarea.style.borderColor = ""; 
+        };
+
+        recognition.onerror = function(e) {
+            console.error("Errore: ", e.error);
+            recognition.stop();
+        };
+
+        recognition.start();
+        targetTextarea.onblur = function() {
+            recognition.stop();
+        };
+    } else {
+        alert("Browser non supportato.");
+    }
+}
+
+// --- 5. RICERCA ANAGRAFICA SU DBUNICO (.83) ---
+document.getElementById('codiceCliente').addEventListener('blur', function() {
+    let codice = this.value.trim();
+    if (codice.length > 3) {
+        fetch('/cerca_cliente?codice=' + encodeURIComponent(codice))
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('nomeProspect').value = data.nomeProspect;
+                    if(document.getElementById('Indirizzo_Prospect')) {
+                        document.getElementById('Indirizzo_Prospect').value = data.indirizzo_completo;
+                    }
+                }
+            })
+            .catch(error => console.error("Errore nella fetch codice:", error));
+    }
+});
+
+document.getElementById('nomeProspect').addEventListener('blur', function() {
+    let nome = this.value.trim();
+    if (nome.length > 3 && document.getElementById('codiceCliente').value === '') {
+        fetch('/cerca_cliente?nome=' + encodeURIComponent(nome))
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('codiceCliente').value = data.codiceCliente;
+                    if(document.getElementById('Indirizzo_Prospect')) {
+                        document.getElementById('Indirizzo_Prospect').value = data.indirizzo_completo;
+                    }
+                }
+            })
+            .catch(error => console.error("Errore nella fetch nome:", error));
+    }
+});
+</script>
+
+</body>
+</html>

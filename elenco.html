@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elenco Pipeline - Axitea</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/fixedheader/3.4.0/css/fixedHeader.dataTables.min.css">
+
+    <style>
+        .dashboard-container { width: 100% !important; padding: 10px !important; box-sizing: border-box; }
+        table.dataTable { font-size: 0.75rem !important; width: 100% !important; table-layout: fixed; word-wrap: break-word; border-collapse: collapse !important; }
+        thead th { background-color: #2c3e50 !important; color: white !important; padding: 6px 2px !important; font-size: 0.78rem; border: 1px solid #34495e !important; }
+        .filters input { width: 100%; padding: 2px; font-size: 10px; border: 1px solid #ccc; box-sizing: border-box; }
+        .btn-download-link { display: inline-flex; align-items: center; gap: 3px; background-color: #3498db; color: white !important; padding: 2px 5px; border-radius: 3px; text-decoration: none; font-size: 10px; font-weight: bold; }
+        .col-id { width: 30px; }
+        .col-doc { width: 55px; }
+        .col-cod { width: 70px; }
+        .col-date { width: 65px; }
+        .col-money { width: 70px; }
+        .col-conf { width: 40px; }
+        .col-actions { width: 60px; }
+        .btn-delete { background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0; }
+        .cell-money { white-space: nowrap; font-weight: 600; }
+
+        .tooltip-container { position: relative; display: inline-block; cursor: help; }
+        .tooltip-text {
+            visibility: hidden; width: 220px; background-color: #34495e; color: #fff; text-align: left;
+            border-radius: 6px; padding: 10px; position: absolute; z-index: 1001; bottom: 125%; left: 0;
+            opacity: 0; transition: opacity 0.3s; font-size: 0.75rem; font-weight: normal; line-height: 1.4;
+            box-shadow: 0px 4px 10px rgba(0,0,0,0.2);
+        }
+        .tooltip-text::after {
+            content: ""; position: absolute; top: 100%; left: 15px;
+            border-width: 5px; border-style: solid; border-color: #34495e transparent transparent transparent;
+        }
+        .tooltip-container:hover .tooltip-text { visibility: visible; opacity: 1; }
+    </style>
+</head>
+<body class="body-dashboard">
+    <div class="dashboard-wrapper">
+        <div class="sidebar">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='axitea_marchio_white.png') }}" alt="Logo" style="width: 70%; margin-bottom: 10px;">
+                <h3>Pipeline</h3>
+            </div>
+            <nav>
+                <a href="/dashboard">➕ Nuovo Inserimento</a>
+                <a href="/elenco" class="active">📋 Elenco Pipeline</a>
+                <a href="/grafici">📊 Analisi Grafica</a> 
+            </nav>
+            <div class="sidebar-footer">
+                <p>Utente: {{ session['utente'] }}</p>
+                <a href="/logout" class="logout-link">🚪 Esci</a>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="dashboard-container">
+                <h2 style="margin: 0 0 10px 0; font-size: 1.3rem;">Elenco Totale Pipeline</h2>
+
+                <div class="table-container" style="overflow-x: hidden;"> 
+                    <table class="data-table display" id="tabellaPipeline">
+                        <thead>
+                            <tr class="main-header">
+                                <th class="col-id">Id</th>
+                                <th class="col-doc">Doc</th>
+                                <th class="col-cod">Codice</th>
+                                <th>Prospect</th>
+                                <th>Sales</th>
+                                <th>PreSales</th>
+                                <th>Servizio</th>
+                                <th class="col-money">Canone</th>
+                               
+                                <th class="col-money">Vendita</th>
+                                <th class="col-conf">%</th>
+                                <th class="col-date">Apertura</th>
+                                <th class="col-date">Chiusura</th>
+                                <th class="col-actions">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for riga in pipeline %}
+                            <tr id="riga-{{ riga.Id }}"> 
+                                <td>{{ riga.Id }}</td>
+                                <td>
+                                    {% if riga.Allegato %}
+                                        <a href="{{ url_for('static', filename='uploads/' + riga.Allegato) }}" target="_blank" class="btn-download-link">
+                                            <span>APRI</span>
+                                        </a>
+                                    {% else %}-{% endif %}
+                                </td>
+                                <td>{{ riga.CodiceCliente }}</td>
+                                <td style="font-weight: bold; color: #2c3e50; text-transform: uppercase;">
+                                    {{ riga.ProspectCliente }}
+                                </td>
+                                <td>{{ riga.Sales }}</td>
+                                <td>{{ riga.PreSales }}</td>
+                                <td>{{ riga.DigitalService }}</td>
+                                <td class="cell-money">{{ riga.TotaleCanone | int  }}€</td>
+                                <td class="cell-money">{{ riga.TotaleVendita | int }}€</td>
+                                <td>{{ riga.Confidenza }}%</td>
+                                <td data-order="{{ riga.DataApertura.strftime('%Y%m%d') if riga.DataApertura else '0' }}">
+                                    {{ riga.DataApertura.strftime('%d/%m/%y') if riga.DataApertura else '-' }}
+                                </td>
+                                <td data-order="{{ riga.DataChiusura.strftime('%Y%m%d') if riga.DataChiusura else '0' }}">
+                                    {{ riga.DataChiusura.strftime('%d/%m/%y') if riga.DataChiusura else '-' }}
+                                </td>
+                                <td>
+                                    <!-- PULSANTE MODIFICATO CON ATTRIBUTI DATA PER GESTIRE APOSTROFI -->
+                                    <button type="button"
+                                        data-id="{{ riga.Id }}"
+                                        data-codice="{{ riga.CodiceCliente|e }}"
+                                        data-prospect="{{ riga.ProspectCliente|e }}"
+                                        data-sales="{{ riga.Sales|e }}"
+                                        data-presales="{{ riga.PreSales|e }}"
+                                        data-servizio="{{ riga.DigitalService|e }}"
+                                        data-tiposervizio="{{ riga.TipoDigitalService|e }}"
+                                        data-confidenza="{{ riga.Confidenza }}"
+                                        data-canone="{{ riga.TotaleCanone }}"
+                                        data-vendita="{{ riga.TotaleVendita }}"
+                                        data-deltacanone="{{ riga.CanoneItem }}"
+                                        data-dataape="{{ riga.DataApertura.strftime('%Y-%m-%d') if riga.DataApertura else '' }}"
+                                        data-datachiu="{{ riga.DataChiusura.strftime('%Y-%m-%d') if riga.DataChiusura else '' }}"
+                                        data-note="{{ riga.Note|e if riga.Note else '' }}"
+                                        onclick="preparaModale(this)"
+                                        style="background:#f1c40f; border:none; padding:2px 5px; cursor:pointer; border-radius:3px; margin-right:5px;">
+                                        ✏️
+                                    </button>
+                                    <!-- NUOVO PULSANTE WORD -->
+                                    <a href="{{ url_for('genera_word', id_record=riga.Id) }}" 
+                                    class="btn-word" 
+                                    title="Genera Documento Word"
+                                    style="background:#3498db; color:white; padding:2px 6px; border-radius:3px; text-decoration:none; display:inline-block; margin-right:5px; font-size: 0.9rem;">
+                                    📄
+                                    </a>
+
+                                    <button onclick="eliminaRecord('{{ riga.Id }}')" class="btn-delete">🗑️</button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div> 
+            </div>
+        </div>
+    </div>
+    
+    <!-- MODALE MODIFICA -->
+    <div id="modalModifica" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000;">
+        <div style="background:white; width:650px; margin:40px auto; padding:20px; border-radius:10px; max-height:90vh; overflow-y:auto;">
+            <h3>Modifica Record #<span id="labelId"></span></h3>
+            <hr>
+            <form action="/aggiorna_record" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="id_modifica" id="id_modifica">
+                
+                <div style="display:grid; grid-template-columns: 1fr 2fr; gap:15px; margin-bottom:10px;">
+                    <div>
+                        <label>Codice Cliente:</label>
+                        <input type="text" name="codiceCliente" id="mod_codice" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>Prospect Cliente:</label>
+                        <input type="text" name="nomeProspect" id="mod_prospect" style="width:100%;">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:10px;">
+                    <div>
+                        <label>Sales:</label>
+                        <input type="text" name="Sales" id="mod_sales" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>PreSales:</label>
+                        <input type="text" name="PreSales" id="mod_presales" style="width:100%;">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1.5fr 1.5fr 1fr; gap:15px; margin-bottom:10px;">
+                    <div>
+                        <label>Servizio:</label>
+                        <select name="Servizio" id="mod_servizio" style="width: 100%; padding: 5px; border: 1px solid #ccc; border-radius: 2px; height: 30px; background-color: white;">
+                            <option value="" disabled selected>Seleziona...</option>
+                            <option value="Apertura-Chiusura">Apertura-Chiusura</option>
+                            <option value="AIVS">AIVS</option>
+                            <option value="AIVP">AIVP</option>
+                            <option value="Anti-intrusione">Anti-intrusione</option>
+                            <option value="AI-Video">AI-Video</option>
+                            <option value="Anti-Incendio">Anti-incendio</option>
+                            <option value="Consulting">Consulting</option>
+                            <option value="Controllo-Accessi">Controllo-Accessi</option>
+                            <option value="Cyber">Cyber</option>
+                            <option value="Foto-Allarme">Foto-Allarme</option>
+                            <option value="Manutenzione">Manutenzione</option>
+                            <option value="Psim">Psim</option>
+                            <option value="Satellite">Satellite</option>
+                            <option value="Trasformazione">Trasformazione</option>
+                            <option value="Video-Sorveglianza">Video-Sorveglianza</option>
+                            <option value="Video-Termiche">Video-Termiche</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Tipo Servizio:</label>
+                        <input type="text" name="TipoServizio" id="mod_Tiposervizio" style="width:100%; height: 30px; padding: 5px; border: 1px solid #ccc; box-sizing: border-box;">
+                    </div>
+                    <div class="input-group">
+                        <div class="tooltip-container">
+                            <label>Confidenza (%) ℹ️</label>
+                            <span class="tooltip-text">
+                                Inserisci la probabilità di chiusura: <br>
+                                <b>10%</b>: In trattativa<br>
+                                <b>30%</b>: Offerta Inviata <br>
+                                <b>50%</b>: offerta al valgio cliente <br>
+                                <b>70%</b>: Accettata, in attesa ricezione <br>
+                                <b>100%</b>: In chiusura
+                            </span>
+                        </div>
+                        <input type="number" name="Confidenza" step="10" id="mod_confidenza" style="width:100%; height: 30px; padding: 5px; border: 1px solid #ccc; box-sizing: border-box;">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:10px;">
+                    <div>
+                        <label>Totale Canone (€):</label>
+                        <input type="number" step="0.01" name="CanoneTotale" id="mod_canone" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>Vendita UT (€):</label>
+                        <input type="number" step="0.01" name="ValoreVenditaUT" id="mod_vendita" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>Delta Canone:</label>
+                        <input type="number" step="0.01" name="deltacanone" id="mod_DeltaCanone" style="width:100%;">
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px; margin-bottom:15px;">
+                    <div>
+                        <label>Data Apertura:</label>
+                        <input type="date" name="data_inizio" id="mod_data_ape" style="width:100%;">
+                    </div>
+                    <div>
+                        <label>Data Chiusura:</label>
+                        <input type="date" name="data_fine" id="mod_data_chiu" style="width:100%;">
+                    </div>
+                </div>
+
+                
+                <label>Note:</label>
+                <textarea name="note" id="mod_note" style="width:100%; height:60px; margin-bottom:20px;"></textarea>
+               
+                <!--
+                <div class="form-group">
+                    <label>Note:</label>
+                    <div style="position: relative;">
+                        <textarea name="note" id="mod_note" class="form-control" rows="3"></textarea>
+                        <button type="button" onclick="startDictation('mod_note')" 
+                                style="position: absolute; right: 10px; top: 10px; border: none; background: transparent; cursor: pointer;">
+                            🎤
+                        </button>
+                    </div>
+                </div>
+                 -->    
+
+                <div style="margin-bottom: 15px;">
+                    <label>Aggiorna Allegato (PDF, Immagini):</label>
+                    <input type="file" name="allegato" style="width:100%; font-size: 0.8rem;">
+                    <small style="color: #7f8c8d;">Se carichi un nuovo file, quello precedente verrà sostituito.</small>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 20px;">
+                    <button type="button" onclick="chiudiModale()" style="background:#95a5a6; color:white; border:none; padding:10px 20px; cursor:pointer; border-radius:5px; height: 40px;">Annulla</button>
+                    <button type="submit" style="background:#2ecc71; color:white; border:none; padding:10px 20px; cursor:pointer; border-radius:5px; height: 40px;">Salva Modifiche</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+    <script>
+    $(document).ready(function() {
+        $('#tabellaPipeline thead tr').clone(true).addClass('filters').appendTo('#tabellaPipeline thead');
+        var table = $('#tabellaPipeline').DataTable({
+            orderCellsTop: true,
+            pageLength: 25,
+            order: [[0, "desc"]], 
+            language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/it-IT.json' },
+            initComplete: function() {
+                var api = this.api();
+                api.columns().every(function() {
+                    var column = this;
+                    var index = column.index();
+                    if (index !== 1 && index !== 12) {
+                        $('<input type="text" placeholder=".." />')
+                            .appendTo($('.filters th').eq(index).empty())
+                            .on('keyup change', function() {
+                                if (column.search() !== this.value) {
+                                    column.search(this.value).draw();
+                                }
+                            });
+                    } else {
+                        $('.filters th').eq(index).empty();
+                    }
+                });
+            }
+        });
+    });
+
+    // NUOVA FUNZIONE PER INTERCETTARE I DATI DAL PULSANTE
+    function preparaModale(btn) {
+        const d = btn.dataset; // Legge tutti i data-attribute correttamente gestendo gli apostrofi
+        
+        document.getElementById('id_modifica').value = d.id;
+        document.getElementById('labelId').innerText = d.id;
+        document.getElementById('mod_codice').value = d.codice;
+        document.getElementById('mod_prospect').value = d.prospect;
+        document.getElementById('mod_sales').value = d.sales;
+        document.getElementById('mod_presales').value = d.presales;
+        document.getElementById('mod_servizio').value = d.servizio;
+        document.getElementById('mod_Tiposervizio').value = d.tiposervizio;
+        document.getElementById('mod_confidenza').value = d.confidenza;
+        document.getElementById('mod_canone').value = d.canone;
+        // CORREZIONE QUI: usa d.deltacanone in minuscolo
+        document.getElementById('mod_DeltaCanone').value = d.deltacanone ? d.deltacanone : '';
+        document.getElementById('mod_vendita').value = d.vendita;
+        document.getElementById('mod_data_ape').value = d.dataape;
+        document.getElementById('mod_data_chiu').value = d.datachiu;
+        document.getElementById('mod_note').value = d.note;
+
+        document.getElementById('modalModifica').style.display = 'block';
+    }
+
+    function chiudiModale() {
+        document.getElementById('modalModifica').style.display = 'none';
+    }
+
+    function eliminaRecord(id) {
+        if (confirm("Eliminare?")) {
+            fetch(`/elimina/${id}`, { method: 'DELETE' })
+            .then(res => {
+                if(res.ok) {
+                    $('#tabellaPipeline').DataTable().row($(`#riga-${id}`)).remove().draw(false);
+                }
+            });
+        }
+    }
+
+    function startDictation(idCampo) {
+    if (window.hasOwnProperty('webkitSpeechRecognition') || window.hasOwnProperty('speechRecognition')) {
+        
+        var recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+
+        recognition.lang = "it-IT"; // Imposta la lingua italiana
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        // Cambia l'icona o il cursore per far capire che sta ascoltando
+        const targetTextarea = document.getElementById(idCampo);
+        targetTextarea.placeholder = "In ascolto... parla ora";
+
+        recognition.start();
+
+        recognition.onresult = function(e) {
+            const transcript = e.results[0][0].transcript;
+            // Aggiunge il testo dettato a quello già presente
+            if (targetTextarea.value.length > 0) {
+                targetTextarea.value += " " + transcript;
+            } else {
+                targetTextarea.value = transcript;
+            }
+            recognition.stop();
+            targetTextarea.placeholder = ""; 
+        };
+
+        recognition.onerror = function(e) {
+            console.error("Errore riconoscimento vocale: ", e.error);
+            recognition.stop();
+        };
+
+    } else {
+        alert("Spiacente, il tuo browser non supporta il riconoscimento vocale. Prova con Chrome o Edge.");
+    }
+}
+    </script>
+</body>
+</html>
